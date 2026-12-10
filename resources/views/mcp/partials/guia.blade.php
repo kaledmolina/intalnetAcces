@@ -11,9 +11,9 @@
             </p>
         </div>
         <div class="flex flex-wrap gap-1.5">
-            <span class="bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">16 herramientas</span>
+            <span class="bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">17 herramientas</span>
             <span class="bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">2 plantillas</span>
-            <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Solo lectura</span>
+            <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Lectura + justificar</span>
         </div>
     </div>
 
@@ -108,6 +108,7 @@
                             ['horario_de_empleado', 'Jornada, tolerancia e intervalos por día del horario vigente.', 'empleado'],
                             ['detalle_de_empleado', 'Ficha consolidada: datos, sede, horario, última marcación, marcaciones de hoy, tardanzas del mes y notas.', 'empleado'],
                             ['exportar_reporte', 'CSV con delimitador «;» listo para Excel, hasta 1000 filas.', 'tipo, desde, hasta, sede, departamento'],
+                            ['justificar_permiso', 'Justifica días de permiso: crea o actualiza la nota de cada día del rango y la ausencia queda como justificada.', 'empleado, desde, hasta, nota'],
                         ] as [$herramienta, $devuelve, $acepta])
                             <tr class="hover:bg-slate-50 transition-colors align-top">
                                 <td class="px-4 py-2.5 whitespace-nowrap">
@@ -167,7 +168,7 @@
                     <span>Límites y reglas</span>
                 </p>
                 <ul class="space-y-2 text-[11px] font-semibold text-slate-200 leading-relaxed">
-                    <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Solo lectura: no puede modificar marcaciones, empleados, horarios ni notas.</span></li>
+                    <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Solo escribe justificaciones: no modifica marcaciones, empleados, horarios ni notas existentes. Un usuario de solo lectura no puede justificar.</span></li>
                     <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Alcance fijo: empresa y sede del token. Si pides otra sede, la respuesta llega vacía.</span></li>
                     <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Consultas de rango: máximo 92 días por llamada.</span></li>
                     <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>200 filas por respuesta (1000 en <span class="font-mono text-emerald-300">exportar_reporte</span>); si se corta, la respuesta lo indica con <span class="font-mono text-emerald-300">truncated</span>.</span></li>

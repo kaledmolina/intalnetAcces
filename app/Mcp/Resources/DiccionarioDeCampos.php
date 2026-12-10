@@ -23,7 +23,7 @@ class DiccionarioDeCampos extends Resource
         return Response::text(<<<'MARKDOWN'
 # Diccionario de campos — IntalnetAcces Asistencia
 
-Servidor de solo lectura. La empresa y la sede salen del token; ninguna herramienta acepta identificadores de empresa.
+Servidor de consulta. La única escritura permitida es `justificar_permiso`, que crea o actualiza la nota de cada día del rango; no modifica marcaciones, empleados ni horarios. La empresa y la sede salen del token; ninguna herramienta acepta identificadores de empresa.
 
 ## Envoltura de las respuestas
 
@@ -54,6 +54,10 @@ Límites: 200 filas por herramienta de consulta, 1000 en `exportar_reporte`, 60 
 | `justificada` | Existe una nota diaria (`employee_daily_notes`) para ese empleado y esa fecha. |
 
 La tardanza se lee de `attendance_records`, no se recalcula en el servidor.
+
+## Justificación de permisos
+
+`justificar_permiso` recibe `empleado`, `desde`, `hasta` y `nota` (máximo 92 días). Guarda una nota diaria por cada fecha y devuelve `dias`, `total_dias`, `creadas` y `actualizadas`. Es idempotente: repetir la llamada actualiza la nota, no duplica filas.
 
 ## Problemas de marcación (`problema`)
 

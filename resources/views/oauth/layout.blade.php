@@ -120,7 +120,7 @@
             <img src="{{ asset('favicon.png') }}" alt="IntalnetAcces">
             <div>
                 <strong>IntalnetAcces</strong>
-                <span>Conector IA · solo lectura</span>
+                <span>Conector IA · lectura y permisos</span>
             </div>
         </div>
 

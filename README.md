@@ -93,13 +93,13 @@ El proyecto incluye configuración lista de Docker con NGINX, PHP 8.3 FPM, compi
    sudo certbot --nginx -d access.intalnet.com
    ```
 
-## 🤖 Servidor MCP de solo lectura (`/mcp/attendance`)
+## 🤖 Servidor MCP de asistencia (`/mcp/attendance`)
 
 Expone consultas de asistencia a clientes de IA mediante el paquete oficial `laravel/mcp` (transporte Streamable HTTP) protegido con tokens Sanctum.
 
 ### Cómo funciona
 
-- **Solo lectura:** no existe ninguna herramienta que cree, actualice, borre o restaure datos.
+- **Escritura limitada:** todas las herramientas son de consulta salvo `justificar_permiso`, que solo crea o actualiza notas en `employee_daily_notes`. Nada modifica marcaciones, empleados ni horarios.
 - **Tenant y sede derivados del token:** el usuario autenticado determina la empresa y la sede. Ninguna herramienta acepta `tenant_id`, `company_id` ni similares. Si se pide una sede que el usuario no administra, la respuesta es una lista vacía con un mensaje claro.
 - **Tardanzas reutilizadas:** se leen `attendance_records.is_late` y `late_minutes`, calculados por `App\Services\HikvisionService` durante la sincronización. No se recalcula la tardanza en el MCP.
 - **Justificación:** se marca `justificada = true` cuando existe una nota en `employee_daily_notes` para ese empleado y esa fecha (la "justificación" que ya registra el panel).

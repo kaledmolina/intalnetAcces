@@ -45,6 +45,42 @@
         </div>
     </div>
 
+    @unless(auth()->user()->isReadOnlyAdmin())
+        <div class="bw-card rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
+            <details>
+                <summary class="cursor-pointer flex items-center justify-between focus:outline-none">
+                    <span class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center">
+                        <i data-lucide="calendar-check" class="w-4 h-4 mr-2"></i>
+                        Justificar días de permiso
+                    </span>
+                    <span class="text-[10px] font-bold text-slate-400 uppercase">Abrir</span>
+                </summary>
+
+                <form method="POST" action="{{ route('employees.notes.range', $employee) }}" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                    @csrf
+                    <div>
+                        <label for="permission_from" class="block text-[11px] font-extrabold text-slate-700 mb-1">Desde</label>
+                        <input type="date" name="desde" id="permission_from" required value="{{ old('desde') }}" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                    </div>
+                    <div>
+                        <label for="permission_to" class="block text-[11px] font-extrabold text-slate-700 mb-1">Hasta</label>
+                        <input type="date" name="hasta" id="permission_to" required value="{{ old('hasta') }}" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="permission_note" class="block text-[11px] font-extrabold text-slate-700 mb-1">Motivo (queda en la nota de cada día)</label>
+                        <textarea name="nota" id="permission_note" rows="2" required maxlength="500" placeholder="Ej. permiso personal, cita médica, trámite..." class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none resize-none">{{ old('nota') }}</textarea>
+                    </div>
+                    <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <p class="text-[10px] text-slate-400 font-semibold">Se guarda una nota por día y la ausencia pasa a figurar como justificada.</p>
+                        <button type="submit" class="bg-black hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-colors focus:outline-none">
+                            Guardar justificación
+                        </button>
+                    </div>
+                </form>
+            </details>
+        </div>
+    @endunless
+
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 
         <!-- Info Horario y Datos (Minimalist B&W) -->

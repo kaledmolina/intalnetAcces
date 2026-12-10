@@ -2,7 +2,7 @@
 
 @section('title', 'Mi conector IA - IntalnetAcces')
 @section('page-header', 'Mi conector IA')
-@section('page-sub-header', 'Conecta tu asistente de IA a tus datos de asistencia (solo lectura)')
+@section('page-sub-header', 'Conecta tu asistente de IA a tus datos de asistencia y justifica permisos')
 
 @section('content')
 <div class="space-y-6">
@@ -50,9 +50,9 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <h3 class="font-heading font-extrabold text-sm text-slate-900">Datos de conexión</h3>
-                        <p class="text-xs text-slate-500 font-semibold">Tu token solo puede leer los datos de tu empresa y sede</p>
+                        <p class="text-xs text-slate-500 font-semibold">Tu token lee los datos de tu empresa y sede, y puede justificar permisos</p>
                     </div>
-                    <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Solo lectura</span>
+                    <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Consulta + justificar</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -7,8 +7,8 @@
         <p class="eyebrow">Solicitud de acceso</p>
         <h1>{{ $client->name }} quiere conectarse a tu cuenta</h1>
         <p class="lead">
-            Podrá consultar la asistencia de tu sede a través del conector MCP de IntalnetAcces.
-            No puede modificar marcaciones, empleados, horarios ni notas.
+            Podrá consultar la asistencia de tu sede y justificar permisos con una nota a través del conector MCP de IntalnetAcces.
+            No puede modificar marcaciones, empleados ni horarios.
         </p>
 
         <dl class="rows">
@@ -43,7 +43,7 @@
         <ul class="perms">
             <li>Leer marcaciones, tardanzas, horarios y horas trabajadas de tu sede.</li>
             <li>Generar reportes y exportaciones CSV de tu sede.</li>
-            <li>Nada de escritura: el conector es de solo lectura.</li>
+            <li>Solo puede escribir notas de justificación de permisos, nunca marcaciones ni fichas de empleados.</li>
         </ul>
 
         @unless($user->sede_id || $user->sede)

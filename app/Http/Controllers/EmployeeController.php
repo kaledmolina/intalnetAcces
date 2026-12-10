@@ -7,6 +7,7 @@ use App\Models\Device;
 use App\Models\Employee;
 use App\Models\Schedule;
 use App\Models\EmployeeSchedule;
+use App\Services\AbsenceJustification;
 use App\Services\HikvisionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -182,6 +183,31 @@ class EmployeeController extends Controller
         }
 
         return redirect()->back()->with('success', 'Nota guardada exitosamente.');
+    }
+
+    public function saveNoteRange(Request $request, Employee $employee)
+    {
+        $validated = $request->validate([
+            'desde' => ['required', 'date_format:Y-m-d'],
+            'hasta' => ['required', 'date_format:Y-m-d', 'after_or_equal:desde'],
+            'nota' => ['required', 'string', 'min:3', 'max:500'],
+        ], [], [
+            'desde' => 'fecha inicial',
+            'hasta' => 'fecha final',
+            'nota' => 'motivo',
+        ]);
+
+        $result = (new AbsenceJustification($request->user()))->justify(
+            (string) $employee->id,
+            $validated['desde'],
+            $validated['hasta'],
+            trim($validated['nota']),
+        );
+
+        return redirect()->back()->with(
+            'success',
+            'Permiso justificado para '.$result['empleado'].' en '.$result['total_dias'].' día(s).',
+        );
     }
 
     public function importFromDevices(HikvisionService $hikvisionService)

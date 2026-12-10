@@ -400,6 +400,9 @@ class McpAttendanceToolsTest extends TestCase
 
     public function test_herramientas_analiticas(): void
     {
+        // El detalle compara contra el mes en curso: fija el reloj en el mes de los datos.
+        Carbon::setTestNow('2026-11-24 10:00:00');
+
         $schedule = Schedule::where('is_default', true)->firstOrFail();
 
         foreach ([1, 2] as $dayOfWeek) {
@@ -698,6 +701,61 @@ class McpAttendanceToolsTest extends TestCase
         $this->assertStringContainsString('check_in', $contenido);
         $this->assertStringContainsString('sin_salida', $contenido);
         $this->assertStringContainsString('truncated', $contenido);
+    }
+
+    public function test_justificar_permiso_crea_notas_y_es_idempotente(): void
+    {
+        $arguments = [
+            'empleado' => '123456',
+            'desde' => '2026-07-04',
+            'hasta' => '2026-07-05',
+            'nota' => 'Permiso personal',
+        ];
+
+        $primera = $this->callTool($this->tokenA, 'justificar_permiso', $arguments);
+
+        $primera->assertOk();
+        $primera->assertJsonPath('result.structuredContent.data.0.empleado', 'Ana Pérez');
+        $primera->assertJsonPath('result.structuredContent.data.0.sede', 'SEDE-001');
+        $primera->assertJsonPath('result.structuredContent.data.0.total_dias', 2);
+        $primera->assertJsonPath('result.structuredContent.data.0.creadas', 2);
+        $primera->assertJsonPath('result.structuredContent.data.0.actualizadas', 0);
+        $primera->assertJsonPath('result.structuredContent.data.0.dias.1', '2026-07-05');
+
+        $this->assertDatabaseHas('employee_daily_notes', [
+            'employee_id' => $this->employeeAId,
+            'date' => '2026-07-04',
+            'note' => 'Permiso personal',
+            'user_id' => $this->userA->id,
+        ]);
+
+        $segunda = $this->callTool($this->tokenA, 'justificar_permiso', [
+            ...$arguments,
+            'nota' => 'Permiso personal actualizado',
+        ]);
+
+        $segunda->assertOk();
+        $segunda->assertJsonPath('result.structuredContent.data.0.creadas', 0);
+        $segunda->assertJsonPath('result.structuredContent.data.0.actualizadas', 2);
+        $this->assertDatabaseCount('employee_daily_notes', 2);
+        $this->assertDatabaseHas('employee_daily_notes', [
+            'employee_id' => $this->employeeAId,
+            'date' => '2026-07-05',
+            'note' => 'Permiso personal actualizado',
+        ]);
+    }
+
+    public function test_justificar_permiso_no_alcanza_empleados_de_otra_empresa(): void
+    {
+        $ajena = $this->callTool($this->tokenB, 'justificar_permiso', [
+            'empleado' => '123456',
+            'desde' => '2026-07-04',
+            'hasta' => '2026-07-05',
+            'nota' => 'Permiso personal',
+        ]);
+
+        $this->assertStringContainsString('Empleado no encontrado', $ajena->getContent());
+        $this->assertDatabaseCount('employee_daily_notes', 0);
     }
 
     private function callMethod(string $token, string $method, array $params = []): TestResponse
