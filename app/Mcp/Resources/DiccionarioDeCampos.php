@@ -23,7 +23,7 @@ class DiccionarioDeCampos extends Resource
         return Response::text(<<<'MARKDOWN'
 # Diccionario de campos — IntalnetAcces Asistencia
 
-Servidor de consulta. La única escritura permitida es `justificar_permiso`, que crea o actualiza la nota de cada día del rango; no modifica marcaciones, empleados ni horarios. La empresa y la sede salen del token; ninguna herramienta acepta identificadores de empresa.
+Servidor de consulta con dos escrituras acotadas: `justificar_permiso` crea o actualiza notas diarias y `asignar_horario` asigna un horario que ya existe. No modifica marcaciones, empleados ni la definición de los horarios. La empresa y la sede salen del token; ninguna herramienta acepta identificadores de empresa.
 
 ## Envoltura de las respuestas
 
@@ -57,7 +57,11 @@ La tardanza se lee de `attendance_records`, no se recalcula en el servidor.
 
 ## Justificación de permisos
 
-`justificar_permiso` recibe `empleado`, `desde`, `hasta` y `nota` (máximo 92 días). Guarda una nota diaria por cada fecha y devuelve `dias`, `total_dias`, `creadas` y `actualizadas`. Es idempotente: repetir la llamada actualiza la nota, no duplica filas.
+`justificar_permiso` recibe `empleado`, `dias` (lista de fechas `YYYY-MM-DD`, seguidas o sueltas, máximo 92) y `nota`. Guarda una nota diaria por cada fecha y devuelve `dias`, `total_dias`, `creadas` y `actualizadas`. Es idempotente: repetir la llamada actualiza la nota, no duplica filas. La misma nota sirve para justificar una ausencia o una llegada tarde; `ausencias_del_periodo` y las tardanzas la muestran como `justificada` y en `nota`.
+
+## Cambio de horario
+
+`listar_horarios` devuelve los horarios de la empresa con `id`, `nombre`, `tolerancia_minutos`, `es_predeterminado`, `resumen` y `dias`. `asignar_horario` recibe `empleado`, `horario` (id o nombre exacto) y `desde` opcional (hoy por defecto). Verifica que ambos existan; si el horario no existe, no hace cambios. Cierra la asignación individual anterior y crea la nueva. Si el empleado toma el horario de su departamento, la herramienta lo rechaza porque ese horario tiene prioridad. Devuelve `accion` (`asignado` o `sin_cambios`) y `mensaje`.
 
 ## Problemas de marcación (`problema`)
 

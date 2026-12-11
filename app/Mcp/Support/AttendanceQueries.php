@@ -511,6 +511,42 @@ class AttendanceQueries
     }
 
     /**
+     * Horarios configurados en la empresa, para verificar que existan antes
+     * de asignarlos.
+     *
+     * @return array<string, mixed>
+     */
+    public function horarios(): array
+    {
+        $schedules = Schedule::with('days')
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get();
+
+        $rows = $schedules->map(fn (Schedule $schedule) => [
+            'id' => $schedule->id,
+            'nombre' => $schedule->name,
+            'tolerancia_minutos' => (int) $schedule->tolerance_minutes,
+            'es_predeterminado' => (bool) $schedule->is_default,
+            'resumen' => $schedule->formatted_summary,
+            'dias' => $schedule->days
+                ->sortBy('day_of_week')
+                ->values()
+                ->map(fn (ScheduleDay $day) => [
+                    'dia_semana' => (int) $day->day_of_week,
+                    'laborable' => (bool) $day->is_working_day,
+                    'entrada' => $day->is_working_day ? $day->entry_time : null,
+                    'inicio_almuerzo' => $day->is_working_day ? $day->break_start_time : null,
+                    'fin_almuerzo' => $day->is_working_day ? $day->break_end_time : null,
+                    'salida' => $day->is_working_day ? $day->exit_time : null,
+                ])
+                ->all(),
+        ])->all();
+
+        return $this->payload($rows, count($rows), 'No hay horarios configurados en su empresa.', self::MAX_ROWS);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function schedulePayload(Schedule $schedule): array

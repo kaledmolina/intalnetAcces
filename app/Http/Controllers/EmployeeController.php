@@ -188,19 +188,18 @@ class EmployeeController extends Controller
     public function saveNoteRange(Request $request, Employee $employee)
     {
         $validated = $request->validate([
-            'desde' => ['required', 'date_format:Y-m-d'],
-            'hasta' => ['required', 'date_format:Y-m-d', 'after_or_equal:desde'],
+            'dias' => ['required', 'array', 'min:1', 'max:'.AbsenceJustification::MAX_DAYS],
+            'dias.*' => ['required', 'date_format:Y-m-d'],
             'nota' => ['required', 'string', 'min:3', 'max:500'],
         ], [], [
-            'desde' => 'fecha inicial',
-            'hasta' => 'fecha final',
+            'dias' => 'días',
+            'dias.*' => 'día',
             'nota' => 'motivo',
         ]);
 
         $result = (new AbsenceJustification($request->user()))->justify(
             (string) $employee->id,
-            $validated['desde'],
-            $validated['hasta'],
+            $validated['dias'],
             trim($validated['nota']),
         );
 

@@ -99,7 +99,7 @@ Expone consultas de asistencia a clientes de IA mediante el paquete oficial `lar
 
 ### Cómo funciona
 
-- **Escritura limitada:** todas las herramientas son de consulta salvo `justificar_permiso`, que solo crea o actualiza notas en `employee_daily_notes`. Nada modifica marcaciones, empleados ni horarios.
+- **Escritura limitada:** las herramientas de consulta no cambian datos. Solo escriben `justificar_permiso` (notas en `employee_daily_notes`) y `asignar_horario` (asignación individual a un horario que ya existe). Nada modifica marcaciones, empleados ni la definición de los horarios.
 - **Tenant y sede derivados del token:** el usuario autenticado determina la empresa y la sede. Ninguna herramienta acepta `tenant_id`, `company_id` ni similares. Si se pide una sede que el usuario no administra, la respuesta es una lista vacía con un mensaje claro.
 - **Tardanzas reutilizadas:** se leen `attendance_records.is_late` y `late_minutes`, calculados por `App\Services\HikvisionService` durante la sincronización. No se recalcula la tardanza en el MCP.
 - **Justificación:** se marca `justificada = true` cuando existe una nota en `employee_daily_notes` para ese empleado y esa fecha (la "justificación" que ya registra el panel).
@@ -119,6 +119,9 @@ Expone consultas de asistencia a clientes de IA mediante el paquete oficial `lar
 | `marcaciones_de_empleado` | `empleado` (id, documento o número), `desde`, `hasta` | Solo hora, tipo de marcación y sede |
 | `buscar_empleado` | `texto` (nombre, documento o número) | Id, nombre, documento, departamento y sede |
 | `horario_de_empleado` | `empleado` | Jornada, tolerancia e intervalos vigentes |
+| `listar_horarios` | — | Horarios de la empresa con id, nombre, tolerancia e intervalos |
+| `asignar_horario` | `empleado`, `horario` (id o nombre), `desde` (opcional) | Cambia el horario individual; verifica que el horario exista |
+| `justificar_permiso` | `empleado`, `dias` (lista `YYYY-MM-DD`, máx. 92), `nota` | Nota diaria de cada fecha; la ausencia o tardanza queda justificada |
 
 ### Exportes, prompts y recursos
 

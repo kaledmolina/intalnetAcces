@@ -11,9 +11,9 @@
             </p>
         </div>
         <div class="flex flex-wrap gap-1.5">
-            <span class="bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">17 herramientas</span>
+            <span class="bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">19 herramientas</span>
             <span class="bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">2 plantillas</span>
-            <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Lectura + justificar</span>
+            <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Consulta + justificar + horarios</span>
         </div>
     </div>
 
@@ -44,6 +44,8 @@
                     <p class="text-[11px] text-slate-700 font-semibold">«¿Cuál es el horario de Juan Gómez?»</p>
                     <p class="text-[11px] text-slate-700 font-semibold">«Muéstrame las marcaciones de la cédula 12345678 del 1 al 15»</p>
                     <p class="text-[11px] text-slate-700 font-semibold">«Dame la ficha completa de Pedro con sus tardanzas del mes»</p>
+                    <p class="text-[11px] text-slate-700 font-semibold">«Anota que Kaled llegó tarde por cita médica»</p>
+                    <p class="text-[11px] text-slate-700 font-semibold">«Cambia el horario de José Marlon a Oficina»</p>
                 </div>
             </div>
 
@@ -55,6 +57,7 @@
                 <div class="space-y-1.5">
                     <p class="text-[11px] text-slate-700 font-semibold">«Ranking de tardanzas del mes por departamento»</p>
                     <p class="text-[11px] text-slate-700 font-semibold">«¿Quién faltó la semana pasada y está justificado?»</p>
+                    <p class="text-[11px] text-slate-700 font-semibold">«¿Quién no vino el 7 y por qué?»</p>
                     <p class="text-[11px] text-slate-700 font-semibold">«Marcaciones incompletas de octubre por sede»</p>
                     <p class="text-[11px] text-slate-700 font-semibold">«Horas trabajadas contra horario en los últimos 30 días»</p>
                 </div>
@@ -100,15 +103,17 @@
                             ['ranking_tardanzas', 'Ranking por empleado o departamento, con minutos y comparación contra el periodo anterior.', 'desde, hasta, sede, departamento, agrupar, límite'],
                             ['resumen_asistencia_por_sede', 'Presentes, tardanzas y ausencias agrupadas por sede.', 'fecha o desde + hasta'],
                             ['incidencias_del_periodo', 'Quién llegó tarde y cuántas veces, y quién no registró salida, en 7 días o el mes.', 'periodo (7_dias o mes), sede, departamento'],
-                            ['ausencias_del_periodo', 'Faltas por empleado y día, contando solo días laborables e indicando si están justificadas.', 'desde, hasta, sede, departamento'],
+                            ['ausencias_del_periodo', 'Faltas por empleado y día, con la nota que explica el motivo. Para un solo día, usa la misma fecha en desde y hasta.', 'desde, hasta, sede, departamento'],
                             ['marcaciones_incompletas', 'Una sola marcación, sin entrada, sin salida o par demasiado corto: errores de reloj o sincronización.', 'desde, hasta, sede, departamento'],
                             ['horas_trabajadas', 'Jornada real frente a la programada: minutos, diferencia, días sin marcación e incompletos.', 'desde, hasta, sede, departamento'],
                             ['marcaciones_de_empleado', 'Hora, tipo y sede de cada marcación de una persona.', 'empleado, desde, hasta'],
                             ['buscar_empleado', 'Coincidencias por nombre, documento o número de empleado.', 'texto'],
                             ['horario_de_empleado', 'Jornada, tolerancia e intervalos por día del horario vigente.', 'empleado'],
+                            ['listar_horarios', 'Horarios existentes con id, nombre, tolerancia e intervalos. Sirve para verificar antes de asignar.', 'Sin parámetros'],
+                            ['asignar_horario', 'Cambia el horario del empleado a uno que ya existe; cierra la asignación anterior y crea la nueva.', 'empleado, horario, desde'],
                             ['detalle_de_empleado', 'Ficha consolidada: datos, sede, horario, última marcación, marcaciones de hoy, tardanzas del mes y notas.', 'empleado'],
                             ['exportar_reporte', 'CSV con delimitador «;» listo para Excel, hasta 1000 filas.', 'tipo, desde, hasta, sede, departamento'],
-                            ['justificar_permiso', 'Justifica días de permiso: crea o actualiza la nota de cada día del rango y la ausencia queda como justificada.', 'empleado, desde, hasta, nota'],
+                            ['justificar_permiso', 'Justifica una ausencia o llegada tarde: crea o actualiza la nota de cada día elegido y queda como justificada.', 'empleado, dias, nota'],
                         ] as [$herramienta, $devuelve, $acepta])
                             <tr class="hover:bg-slate-50 transition-colors align-top">
                                 <td class="px-4 py-2.5 whitespace-nowrap">
@@ -168,7 +173,7 @@
                     <span>Límites y reglas</span>
                 </p>
                 <ul class="space-y-2 text-[11px] font-semibold text-slate-200 leading-relaxed">
-                    <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Solo escribe justificaciones: no modifica marcaciones, empleados, horarios ni notas existentes. Un usuario de solo lectura no puede justificar.</span></li>
+                    <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Escribe solo justificaciones (notas diarias) y la asignación de un horario que ya existe. No modifica marcaciones, empleados ni la definición de los horarios. Un usuario de solo lectura no puede escribir.</span></li>
                     <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Alcance fijo: empresa y sede del token. Si pides otra sede, la respuesta llega vacía.</span></li>
                     <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Consultas de rango: máximo 92 días por llamada.</span></li>
                     <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>200 filas por respuesta (1000 en <span class="font-mono text-emerald-300">exportar_reporte</span>); si se corta, la respuesta lo indica con <span class="font-mono text-emerald-300">truncated</span>.</span></li>

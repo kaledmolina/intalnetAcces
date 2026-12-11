@@ -7,7 +7,7 @@
         <p class="eyebrow">Solicitud de acceso</p>
         <h1>{{ $client->name }} quiere conectarse a tu cuenta</h1>
         <p class="lead">
-            Podrá consultar la asistencia de tu sede y justificar permisos con una nota a través del conector MCP de IntalnetAcces.
+            Podrá consultar la asistencia de tu sede, justificar ausencias con una nota y asignar a un empleado un horario que ya existe, a través del conector MCP de IntalnetAcces.
             No puede modificar marcaciones, empleados ni horarios.
         </p>
 

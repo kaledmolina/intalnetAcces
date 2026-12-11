@@ -9,10 +9,11 @@ use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Justifica días de permiso de un empleado creando la nota diaria
- * (`employee_daily_notes`) de cada fecha del rango, que es la misma nota que
+ * (`employee_daily_notes`) de cada fecha elegida, que es la misma nota que
  * el panel y las herramientas del MCP leen como "justificada".
  *
  * Solo escribe notas: no toca marcaciones, empleados ni horarios.
@@ -24,9 +25,10 @@ class AbsenceJustification
     public function __construct(private readonly User $user) {}
 
     /**
+     * @param  array<int, string>  $dias  Fechas sueltas en formato Y-m-d.
      * @return array<string, mixed>
      */
-    public function justify(string $employeeRef, string $desde, string $hasta, string $nota): array
+    public function justify(string $employeeRef, array $dias, string $nota): array
     {
         if ($this->user->isReadOnlyAdmin()) {
             throw new AuthorizationException('Tu cuenta es de solo lectura: no puede justificar ausencias.');
@@ -40,7 +42,7 @@ class AbsenceJustification
             ]);
         }
 
-        $dates = $this->datesBetween($desde, $hasta);
+        $dates = $this->normalizeDays($dias);
         $creadas = 0;
         $actualizadas = 0;
 
@@ -61,8 +63,6 @@ class AbsenceJustification
             'documento' => $employee->document_id,
             'sede' => $employee->user?->sedeRelation?->code ?? $employee->user?->sede,
             'departamento' => $employee->department?->name,
-            'desde' => $desde,
-            'hasta' => $hasta,
             'nota' => $nota,
             'dias' => $dates,
             'total_dias' => count($dates),
@@ -119,31 +119,48 @@ class AbsenceJustification
     }
 
     /**
+     * Quita duplicados, ordena y valida la lista de días.
+     *
+     * @param  array<int, string>  $dias
      * @return array<int, string>
      */
-    private function datesBetween(string $desde, string $hasta): array
+    private function normalizeDays(array $dias): array
     {
-        $start = Carbon::parse($desde)->startOfDay();
-        $end = Carbon::parse($hasta)->startOfDay();
-
-        if ($end->lessThan($start)) {
-            throw ValidationException::withMessages([
-                'hasta' => 'La fecha final no puede ser anterior a la inicial.',
-            ]);
-        }
-
-        if ($start->diffInDays($end) + 1 > self::MAX_DAYS) {
-            throw ValidationException::withMessages([
-                'hasta' => 'El rango no puede superar los '.self::MAX_DAYS.' días.',
-            ]);
-        }
-
         $dates = [];
 
-        for ($cursor = $start->copy(); $cursor->lessThanOrEqualTo($end); $cursor->addDay()) {
-            $dates[] = $cursor->toDateString();
+        foreach ($dias as $dia) {
+            $dia = trim((string) $dia);
+
+            try {
+                $date = Carbon::createFromFormat('!Y-m-d', $dia);
+            } catch (Throwable) {
+                $date = null;
+            }
+
+            if ($date === null || $date->format('Y-m-d') !== $dia) {
+                throw ValidationException::withMessages([
+                    'dias' => 'Cada día debe ser una fecha válida en formato YYYY-MM-DD.',
+                ]);
+            }
+
+            $dates[$date->toDateString()] = true;
         }
 
-        return $dates;
+        if ($dates === []) {
+            throw ValidationException::withMessages([
+                'dias' => 'Selecciona al menos un día.',
+            ]);
+        }
+
+        if (count($dates) > self::MAX_DAYS) {
+            throw ValidationException::withMessages([
+                'dias' => 'No se pueden justificar más de '.self::MAX_DAYS.' días por vez.',
+            ]);
+        }
+
+        $result = array_keys($dates);
+        sort($result);
+
+        return $result;
     }
 }

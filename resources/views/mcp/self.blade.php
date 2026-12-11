@@ -50,9 +50,9 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <h3 class="font-heading font-extrabold text-sm text-slate-900">Datos de conexión</h3>
-                        <p class="text-xs text-slate-500 font-semibold">Tu token lee los datos de tu empresa y sede, y puede justificar permisos</p>
+                        <p class="text-xs text-slate-500 font-semibold">Tu token lee los datos de tu empresa y sede, puede justificar ausencias y cambiar el horario de un empleado</p>
                     </div>
-                    <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Consulta + justificar</span>
+                    <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Consulta + justificar + horarios</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

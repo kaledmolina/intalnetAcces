@@ -47,7 +47,7 @@
 
     @unless(auth()->user()->isReadOnlyAdmin())
         <div class="bw-card rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-            <details>
+            <details @if($errors->any()) open @endif>
                 <summary class="cursor-pointer flex items-center justify-between focus:outline-none">
                     <span class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center">
                         <i data-lucide="calendar-check" class="w-4 h-4 mr-2"></i>
@@ -56,23 +56,37 @@
                     <span class="text-[10px] font-bold text-slate-400 uppercase">Abrir</span>
                 </summary>
 
-                <form method="POST" action="{{ route('employees.notes.range', $employee) }}" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                <form method="POST" action="{{ route('employees.notes.range', $employee) }}" class="mt-4 space-y-4" id="permission_form">
                     @csrf
                     <div>
-                        <label for="permission_from" class="block text-[11px] font-extrabold text-slate-700 mb-1">Desde</label>
-                        <input type="date" name="desde" id="permission_from" required value="{{ old('desde') }}" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                        <label for="permission_day" class="block text-[11px] font-extrabold text-slate-700 mb-1">Días</label>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="date" id="permission_day" class="w-full sm:max-w-xs bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                            <button type="button" onclick="addPermissionDay()" class="inline-flex items-center justify-center bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-extrabold px-4 py-2 rounded-xl transition-colors focus:outline-none">
+                                <i data-lucide="plus" class="w-3.5 h-3.5 mr-1.5"></i>
+                                Añadir día
+                            </button>
+                        </div>
+                        <p class="text-[10px] text-slate-400 font-semibold mt-1.5">Elige un día y pulsa «Añadir día». Puedes juntar días seguidos o sueltos, hasta 92.</p>
                     </div>
+
+                    <div id="permission_days" class="flex flex-wrap gap-2"></div>
+
+                    @error('dias')
+                        <p class="text-[11px] font-bold text-red-600">{{ $message }}</p>
+                    @enderror
+
                     <div>
-                        <label for="permission_to" class="block text-[11px] font-extrabold text-slate-700 mb-1">Hasta</label>
-                        <input type="date" name="hasta" id="permission_to" required value="{{ old('hasta') }}" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
-                    </div>
-                    <div class="sm:col-span-2">
                         <label for="permission_note" class="block text-[11px] font-extrabold text-slate-700 mb-1">Motivo (queda en la nota de cada día)</label>
                         <textarea name="nota" id="permission_note" rows="2" required maxlength="500" placeholder="Ej. permiso personal, cita médica, trámite..." class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none resize-none">{{ old('nota') }}</textarea>
+                        @error('nota')
+                            <p class="text-[11px] font-bold text-red-600 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
-                    <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                        <p class="text-[10px] text-slate-400 font-semibold">Se guarda una nota por día y la ausencia pasa a figurar como justificada.</p>
-                        <button type="submit" class="bg-black hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-colors focus:outline-none">
+
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <p id="permission_summary" class="text-[10px] text-slate-400 font-semibold">Ningún día seleccionado.</p>
+                        <button type="submit" id="permission_submit" disabled class="bg-black hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-colors focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed">
                             Guardar justificación
                         </button>
                     </div>
@@ -408,6 +422,81 @@
     });
 
 
+</script>
+@endpush
+
+@push('scripts')
+<script>
+    const permissionDays = new Set(@json(array_values(old('dias', []))));
+
+    function renderPermissionDays() {
+        const box = document.getElementById('permission_days');
+        if (!box) {
+            return;
+        }
+
+        const days = Array.from(permissionDays).sort();
+        box.innerHTML = '';
+
+        days.forEach(day => {
+            const chip = document.createElement('span');
+            chip.className = 'inline-flex items-center bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-bold px-2 py-1 rounded-lg';
+
+            const [year, month, dayNumber] = day.split('-');
+            chip.appendChild(document.createTextNode(`${dayNumber}/${month}/${year}`));
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'ml-1.5 text-slate-400 hover:text-red-600 font-black leading-none';
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', `Quitar ${day}`);
+            remove.addEventListener('click', () => {
+                permissionDays.delete(day);
+                renderPermissionDays();
+            });
+            chip.appendChild(remove);
+
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'dias[]';
+            hidden.value = day;
+            chip.appendChild(hidden);
+
+            box.appendChild(chip);
+        });
+
+        const summary = document.getElementById('permission_summary');
+        const submit = document.getElementById('permission_submit');
+
+        if (summary) {
+            summary.textContent = days.length === 0
+                ? 'Ningún día seleccionado.'
+                : `${days.length} día(s) seleccionado(s): ${days.join(', ')}. Se guarda una nota por día.`;
+        }
+
+        if (submit) {
+            submit.disabled = days.length === 0;
+        }
+    }
+
+    function addPermissionDay() {
+        const input = document.getElementById('permission_day');
+
+        if (!input || !input.value) {
+            return;
+        }
+
+        if (permissionDays.size >= 92 && !permissionDays.has(input.value)) {
+            alert('Puedes justificar como máximo 92 días por vez.');
+            return;
+        }
+
+        permissionDays.add(input.value);
+        input.value = '';
+        renderPermissionDays();
+    }
+
+    document.addEventListener('DOMContentLoaded', renderPermissionDays);
 </script>
 @endpush
 @endsection

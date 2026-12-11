@@ -707,8 +707,7 @@ class McpAttendanceToolsTest extends TestCase
     {
         $arguments = [
             'empleado' => '123456',
-            'desde' => '2026-07-04',
-            'hasta' => '2026-07-05',
+            'dias' => ['2026-07-04', '2026-07-05'],
             'nota' => 'Permiso personal',
         ];
 
@@ -749,13 +748,67 @@ class McpAttendanceToolsTest extends TestCase
     {
         $ajena = $this->callTool($this->tokenB, 'justificar_permiso', [
             'empleado' => '123456',
-            'desde' => '2026-07-04',
-            'hasta' => '2026-07-05',
+            'dias' => ['2026-07-04', '2026-07-05'],
             'nota' => 'Permiso personal',
         ]);
 
         $this->assertStringContainsString('Empleado no encontrado', $ajena->getContent());
         $this->assertDatabaseCount('employee_daily_notes', 0);
+    }
+
+    public function test_listar_horarios_y_asignar_horario(): void
+    {
+        $oficina = Schedule::create([
+            'user_id' => $this->userA->id,
+            'name' => 'Oficina',
+            'tolerance_minutes' => 10,
+            'is_default' => false,
+        ]);
+
+        ScheduleDay::create([
+            'schedule_id' => $oficina->id,
+            'day_of_week' => 1,
+            'is_working_day' => true,
+            'entry_time' => '09:00:00',
+            'break_start_time' => '13:00:00',
+            'break_end_time' => '14:00:00',
+            'exit_time' => '18:00:00',
+        ]);
+
+        $catalogo = $this->callTool($this->tokenA, 'listar_horarios', []);
+
+        $catalogo->assertOk();
+        $catalogo->assertJsonPath('result.structuredContent.total', 2);
+        $catalogo->assertJsonFragment(['nombre' => 'Oficina', 'tolerancia_minutos' => 10]);
+
+        $asignado = $this->callTool($this->tokenA, 'asignar_horario', [
+            'empleado' => '123456',
+            'horario' => 'oficina',
+        ]);
+
+        $asignado->assertOk();
+        $asignado->assertJsonPath('result.structuredContent.data.0.empleado', 'Ana Pérez');
+        $asignado->assertJsonPath('result.structuredContent.data.0.horario', 'Oficina');
+        $asignado->assertJsonPath('result.structuredContent.data.0.accion', 'asignado');
+        $this->assertDatabaseHas('employee_schedules', [
+            'employee_id' => $this->employeeAId,
+            'schedule_id' => $oficina->id,
+        ]);
+
+        $repetido = $this->callTool($this->tokenA, 'asignar_horario', [
+            'empleado' => '123456',
+            'horario' => 'Oficina',
+        ]);
+        $repetido->assertOk();
+        $repetido->assertJsonPath('result.structuredContent.data.0.accion', 'sin_cambios');
+        $this->assertDatabaseCount('employee_schedules', 1);
+
+        $inexistente = $this->callTool($this->tokenA, 'asignar_horario', [
+            'empleado' => '123456',
+            'horario' => 'Nocturno',
+        ]);
+        $this->assertStringContainsString('No existe un horario', $inexistente->getContent());
+        $this->assertDatabaseCount('employee_schedules', 1);
     }
 
     private function callMethod(string $token, string $method, array $params = []): TestResponse
