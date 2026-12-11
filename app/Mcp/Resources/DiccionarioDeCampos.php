@@ -23,7 +23,7 @@ class DiccionarioDeCampos extends Resource
         return Response::text(<<<'MARKDOWN'
 # Diccionario de campos — IntalnetAcces Asistencia
 
-Servidor de consulta con dos escrituras acotadas: `justificar_permiso` crea o actualiza notas diarias y `asignar_horario` asigna un horario que ya existe. No modifica marcaciones, empleados ni la definición de los horarios. La empresa y la sede salen del token; ninguna herramienta acepta identificadores de empresa.
+Servidor de consulta con cuatro escrituras acotadas: `justificar_permiso` y `justificar_permiso_grupal` crean o actualizan notas diarias, `asignar_horario` asigna un horario que ya existe y `cambiar_departamento` cambia el departamento de un empleado. No modifica marcaciones ni la definición de los horarios. La empresa y la sede salen del token; ninguna herramienta acepta identificadores de empresa.
 
 ## Envoltura de las respuestas
 
@@ -59,9 +59,13 @@ La tardanza se lee de `attendance_records`, no se recalcula en el servidor.
 
 `justificar_permiso` recibe `empleado`, `dias` (lista de fechas `YYYY-MM-DD`, seguidas o sueltas, máximo 92) y `nota`. Guarda una nota diaria por cada fecha y devuelve `dias`, `total_dias`, `creadas` y `actualizadas`. Es idempotente: repetir la llamada actualiza la nota, no duplica filas. La misma nota sirve para justificar una ausencia o una llegada tarde; `ausencias_del_periodo` y las tardanzas la muestran como `justificada` y en `nota`.
 
+`justificar_permiso_grupal` aplica la misma nota y los mismos días a varios empleados. Recibe `dias`, `nota` y, opcionalmente, `departamento` (id o nombre exacto) o `empleados` (lista de id, documento o número; tiene prioridad). Sin ambos, aplica a todo el personal activo del token. Devuelve `total_empleados`, `empleados`, `total_dias`, `notas_creadas` y `notas_actualizadas`; el máximo es 5000 notas por llamada.
+
+`cambiar_departamento` recibe `empleado` y `departamento` (id o nombre exacto). Si el departamento no existe, no hace cambios. Omite `departamento` para dejarlo sin departamento. Devuelve `departamento_anterior`, `departamento` y `accion`.
+
 ## Cambio de horario
 
-`listar_horarios` devuelve los horarios de la empresa con `id`, `nombre`, `tolerancia_minutos`, `es_predeterminado`, `resumen` y `dias`. `asignar_horario` recibe `empleado`, `horario` (id o nombre exacto) y `desde` opcional (hoy por defecto). Verifica que ambos existan; si el horario no existe, no hace cambios. Cierra la asignación individual anterior y crea la nueva. Si el empleado toma el horario de su departamento, la herramienta lo rechaza porque ese horario tiene prioridad. Devuelve `accion` (`asignado` o `sin_cambios`) y `mensaje`.
+`listar_horarios` devuelve los horarios de la empresa con `id`, `nombre`, `tolerancia_minutos`, `es_predeterminado`, `resumen` y `dias`. `asignar_horario` recibe `empleado`, `horario` (id o nombre exacto), `desde` opcional (hoy por defecto) y `hasta` opcional (sin fecha de fin por defecto). Verifica que ambos existan; si el horario no existe, no hace cambios. Cierra la asignación individual anterior y crea la nueva con sus fechas, para programar turnos por semanas. La asignación individual vigente tiene prioridad sobre el horario del departamento. Devuelve `accion` (`asignado` o `sin_cambios`), `desde`, `hasta` y `mensaje`.
 
 ## Problemas de marcación (`problema`)
 

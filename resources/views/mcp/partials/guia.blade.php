@@ -11,7 +11,7 @@
             </p>
         </div>
         <div class="flex flex-wrap gap-1.5">
-            <span class="bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">19 herramientas</span>
+            <span class="bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">21 herramientas</span>
             <span class="bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">2 plantillas</span>
             <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Consulta + justificar + horarios</span>
         </div>
@@ -46,6 +46,7 @@
                     <p class="text-[11px] text-slate-700 font-semibold">«Dame la ficha completa de Pedro con sus tardanzas del mes»</p>
                     <p class="text-[11px] text-slate-700 font-semibold">«Anota que Kaled llegó tarde por cita médica»</p>
                     <p class="text-[11px] text-slate-700 font-semibold">«Cambia el horario de José Marlon a Oficina»</p>
+                    <p class="text-[11px] text-slate-700 font-semibold">«Pasa a Ana Pérez al departamento Ventas»</p>
                 </div>
             </div>
 
@@ -60,6 +61,8 @@
                     <p class="text-[11px] text-slate-700 font-semibold">«¿Quién no vino el 7 y por qué?»</p>
                     <p class="text-[11px] text-slate-700 font-semibold">«Marcaciones incompletas de octubre por sede»</p>
                     <p class="text-[11px] text-slate-700 font-semibold">«Horas trabajadas contra horario en los últimos 30 días»</p>
+                    <p class="text-[11px] text-slate-700 font-semibold">«Justifica el 7 y 8 de diciembre para todo el departamento Oficina por inventario»</p>
+                    <p class="text-[11px] text-slate-700 font-semibold">«Programa a José Marlon en horario Tarde del 1 al 15 de diciembre»</p>
                 </div>
             </div>
 
@@ -110,10 +113,12 @@
                             ['buscar_empleado', 'Coincidencias por nombre, documento o número de empleado.', 'texto'],
                             ['horario_de_empleado', 'Jornada, tolerancia e intervalos por día del horario vigente.', 'empleado'],
                             ['listar_horarios', 'Horarios existentes con id, nombre, tolerancia e intervalos. Sirve para verificar antes de asignar.', 'Sin parámetros'],
-                            ['asignar_horario', 'Cambia el horario del empleado a uno que ya existe; cierra la asignación anterior y crea la nueva.', 'empleado, horario, desde'],
+                            ['asignar_horario', 'Cambia o programa el horario del empleado entre dos fechas; cierra la asignación anterior y crea la nueva.', 'empleado, horario, desde, hasta'],
                             ['detalle_de_empleado', 'Ficha consolidada: datos, sede, horario, última marcación, marcaciones de hoy, tardanzas del mes y notas.', 'empleado'],
                             ['exportar_reporte', 'CSV con delimitador «;» listo para Excel, hasta 1000 filas.', 'tipo, desde, hasta, sede, departamento'],
                             ['justificar_permiso', 'Justifica una ausencia o llegada tarde: crea o actualiza la nota de cada día elegido y queda como justificada.', 'empleado, dias, nota'],
+                            ['justificar_permiso_grupal', 'Justifica los mismos días para varios empleados: por departamento, por lista o para todo el personal.', 'departamento, empleados, dias, nota'],
+                            ['cambiar_departamento', 'Pasa un empleado a otro departamento, o lo deja sin departamento.', 'empleado, departamento'],
                         ] as [$herramienta, $devuelve, $acepta])
                             <tr class="hover:bg-slate-50 transition-colors align-top">
                                 <td class="px-4 py-2.5 whitespace-nowrap">
@@ -173,7 +178,7 @@
                     <span>Límites y reglas</span>
                 </p>
                 <ul class="space-y-2 text-[11px] font-semibold text-slate-200 leading-relaxed">
-                    <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Escribe solo justificaciones (notas diarias) y la asignación de un horario que ya existe. No modifica marcaciones, empleados ni la definición de los horarios. Un usuario de solo lectura no puede escribir.</span></li>
+                    <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Escribe solo justificaciones (notas diarias), el departamento del empleado y la asignación de un horario que ya existe. No modifica marcaciones ni la definición de los horarios. Un usuario de solo lectura no puede escribir.</span></li>
                     <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Alcance fijo: empresa y sede del token. Si pides otra sede, la respuesta llega vacía.</span></li>
                     <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>Consultas de rango: máximo 92 días por llamada.</span></li>
                     <li class="flex items-start space-x-2"><span class="text-slate-500">•</span><span>200 filas por respuesta (1000 en <span class="font-mono text-emerald-300">exportar_reporte</span>); si se corta, la respuesta lo indica con <span class="font-mono text-emerald-300">truncated</span>.</span></li>

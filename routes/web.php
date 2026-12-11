@@ -10,6 +10,7 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\McpTokenController;
 use App\Http\Controllers\NoveltyController;
 use App\Http\Controllers\OAuth\AuthorizationController as McpAuthorizationController;
+use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SedeController;
@@ -64,6 +65,11 @@ Route::middleware('auth')->group(function () {
         Route::resource('schedules', ScheduleController::class)->except(['create', 'show', 'edit', 'index']);
         Route::post('/schedules/{schedule}/assign-department', [ScheduleController::class, 'assignDepartment'])->name('schedules.assign-department');
 
+        // Planificación masiva: permisos, horarios y departamentos
+        Route::post('/planificacion/ausencias', [PlanningController::class, 'justify'])->name('planning.justify');
+        Route::post('/planificacion/horarios', [PlanningController::class, 'assignSchedule'])->name('planning.schedules');
+        Route::post('/planificacion/departamento', [PlanningController::class, 'changeDepartment'])->name('planning.department');
+
         // Marcaciones
         Route::post('/attendance', [AttendanceController::class, 'store'])->name('attendance.store');
 
@@ -84,6 +90,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/schedules', [ScheduleController::class, 'index'])->name('schedules.index');
     Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
     Route::get('/attendance/export', [AttendanceController::class, 'exportCsv'])->name('attendance.export');
+    Route::get('/planificacion', [PlanningController::class, 'index'])->name('planning.index');
     Route::get('/novedades', [NoveltyController::class, 'index'])->name('novedades.index');
     Route::get('/novedades/export', [NoveltyController::class, 'exportCsv'])->name('novedades.export');
     Route::get('/devices', [DeviceController::class, 'index'])->name('devices.index');

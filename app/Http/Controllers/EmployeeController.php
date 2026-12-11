@@ -410,8 +410,12 @@ class EmployeeController extends Controller
         }
 
         $schedules = Schedule::all();
+        $employeeSchedules = $employee->employeeSchedules()
+            ->with('schedule')
+            ->orderByDesc('start_date')
+            ->get();
 
-        return view('employees.show', compact('employee', 'attendanceRecords', 'dailyHours', 'currentSchedule', 'schedules'));
+        return view('employees.show', compact('employee', 'attendanceRecords', 'dailyHours', 'currentSchedule', 'schedules', 'employeeSchedules'));
     }
 
     public function edit(Employee $employee)

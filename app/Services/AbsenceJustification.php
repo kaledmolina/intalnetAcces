@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\EmployeeDailyNote;
 use App\Models\User;
@@ -21,6 +22,8 @@ use Throwable;
 class AbsenceJustification
 {
     public const MAX_DAYS = 92;
+
+    public const MAX_BULK_NOTES = 5000;
 
     public function __construct(private readonly User $user) {}
 
@@ -72,18 +75,139 @@ class AbsenceJustification
     }
 
     /**
+     * Justifica los mismos días para varios empleados a la vez.
+     *
+     * @param  array<int, int|string>  $employeeIds  Ids internos ya resueltos.
+     * @param  array<int, string>  $dias
+     * @return array<string, mixed>
+     */
+    public function justifyMany(array $employeeIds, array $dias, string $nota): array
+    {
+        if ($this->user->isReadOnlyAdmin()) {
+            throw new AuthorizationException('Tu cuenta es de solo lectura: no puede justificar ausencias.');
+        }
+
+        $dates = $this->normalizeDays($dias);
+        $ids = array_values(array_unique(array_map('intval', $employeeIds)));
+
+        $employees = $this->employeesQuery()
+            ->whereIn('id', $ids)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        if ($employees->isEmpty()) {
+            throw ValidationException::withMessages([
+                'empleados' => 'No hay empleados activos que coincidan con la selección en tu empresa o sede.',
+            ]);
+        }
+
+        if ($employees->count() * count($dates) > self::MAX_BULK_NOTES) {
+            throw ValidationException::withMessages([
+                'dias' => 'La selección genera más de '.self::MAX_BULK_NOTES.' notas. Reduce los empleados o los días.',
+            ]);
+        }
+
+        $creadas = 0;
+        $actualizadas = 0;
+
+        DB::transaction(function () use ($employees, $dates, $nota, &$creadas, &$actualizadas) {
+            foreach ($employees as $employee) {
+                foreach ($dates as $date) {
+                    $note = EmployeeDailyNote::updateOrCreate(
+                        ['employee_id' => $employee->id, 'date' => $date],
+                        ['note' => $nota, 'user_id' => $this->user->id],
+                    );
+
+                    $note->wasRecentlyCreated ? $creadas++ : $actualizadas++;
+                }
+            }
+        });
+
+        return [
+            'empleados' => $employees->pluck('name')->all(),
+            'empleados_ids' => $employees->pluck('id')->all(),
+            'total_empleados' => $employees->count(),
+            'nota' => $nota,
+            'dias' => $dates,
+            'total_dias' => count($dates),
+            'notas_creadas' => $creadas,
+            'notas_actualizadas' => $actualizadas,
+            'total_notas' => $creadas + $actualizadas,
+        ];
+    }
+
+    /**
+     * Ids de empleados activos del alcance del usuario, opcionalmente de un
+     * departamento. Sin departamento devuelve todo el personal activo.
+     *
+     * @return array<int, int>
+     */
+    public function employeeIdsForDepartment(?int $departmentId): array
+    {
+        return $this->employeesQuery()
+            ->where('is_active', true)
+            ->when($departmentId !== null, fn ($query) => $query->where('department_id', $departmentId))
+            ->pluck('id')
+            ->all();
+    }
+
+    /**
+     * Resuelve ids de empleados por id interno, documento o número.
+     *
+     * @param  array<int, string>  $refs
+     * @return array<int, int>
+     */
+    public function employeeIdsForRefs(array $refs): array
+    {
+        $refs = array_values(array_filter(array_map(fn ($ref) => trim((string) $ref), $refs)));
+
+        if ($refs === []) {
+            return [];
+        }
+
+        return $this->employeesQuery()
+            ->where('is_active', true)
+            ->where(function ($query) use ($refs) {
+                $query->whereIn('document_id', $refs)
+                    ->orWhereIn('employee_no', $refs)
+                    ->orWhereIn('id', array_map('intval', $refs));
+            })
+            ->pluck('id')
+            ->all();
+    }
+
+    /**
+     * Departamento por id o nombre exacto dentro de la empresa del usuario.
+     */
+    public function departmentIdByRef(string $ref): ?int
+    {
+        $ref = trim($ref);
+        $id = Department::where('id', $ref)
+            ->orWhereRaw('LOWER(name) = ?', [mb_strtolower($ref)])
+            ->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
+    /**
      * Empleado por id, documento o número, limitado a la empresa del usuario
      * (global scope) y a su sede cuando no es superadmin.
      */
     private function employee(string $employeeRef): ?Employee
     {
-        $query = Employee::with(['department', 'user.sedeRelation'])
+        return $this->employeesQuery()
             ->where(function ($query) use ($employeeRef) {
                 $query->where('id', $employeeRef)
                     ->orWhere('document_id', $employeeRef)
                     ->orWhere('employee_no', $employeeRef);
-            });
+            })
+            ->first();
+    }
 
+    private function employeesQuery()
+    {
+        $query = Employee::with(['department', 'user.sedeRelation']);
         $codes = $this->sedeCodes();
 
         if ($codes !== []) {
@@ -97,7 +221,7 @@ class AbsenceJustification
             });
         }
 
-        return $query->first();
+        return $query;
     }
 
     /**

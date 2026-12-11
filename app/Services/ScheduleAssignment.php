@@ -24,7 +24,7 @@ class ScheduleAssignment
     /**
      * @return array<string, mixed>
      */
-    public function assign(string $employeeRef, string $scheduleRef, ?string $desde = null): array
+    public function assign(string $employeeRef, string $scheduleRef, ?string $desde = null, ?string $hasta = null): array
     {
         if ($this->user->isReadOnlyAdmin()) {
             throw new AuthorizationException('Tu cuenta es de solo lectura: no puede cambiar horarios.');
@@ -46,19 +46,19 @@ class ScheduleAssignment
             ]);
         }
 
-        $departmentSchedule = $employee->department?->schedule;
-
-        if ($departmentSchedule !== null) {
-            throw ValidationException::withMessages([
-                'horario' => 'El empleado toma el horario de su departamento ('.$employee->department->name
-                    .' → '.$departmentSchedule->name.'), y ese horario tiene prioridad. '
-                    .'Cambia el horario del departamento o quita esa asignación para usar un horario individual.',
-            ]);
-        }
-
         $start = $desde !== null && $desde !== ''
             ? Carbon::parse($desde)->startOfDay()
             : now()->startOfDay();
+
+        $end = $hasta !== null && $hasta !== ''
+            ? Carbon::parse($hasta)->startOfDay()
+            : null;
+
+        if ($end !== null && $end->lessThan($start)) {
+            throw ValidationException::withMessages([
+                'hasta' => 'La fecha final no puede ser anterior a la fecha de inicio.',
+            ]);
+        }
 
         $active = $employee->employeeSchedules()
             ->where(function ($query) use ($start) {
@@ -70,15 +70,16 @@ class ScheduleAssignment
 
         if ($active !== null
             && (int) $active->schedule_id === (int) $schedule->id
-            && $active->start_date?->toDateString() === $start->toDateString()) {
+            && $active->start_date?->toDateString() === $start->toDateString()
+            && $active->end_date?->toDateString() === $end?->toDateString()) {
             return [
-                ...$this->result($employee, $schedule, $start),
+                ...$this->result($employee, $schedule, $start, $end),
                 'accion' => 'sin_cambios',
-                'mensaje' => $employee->name.' ya tiene el horario '.$schedule->name.' desde '.$start->toDateString().'.',
+                'mensaje' => $employee->name.' ya tiene el horario '.$schedule->name.' '.$this->rangeText($start, $end).'.',
             ];
         }
 
-        DB::transaction(function () use ($employee, $schedule, $start) {
+        DB::transaction(function () use ($employee, $schedule, $start, $end) {
             $open = $employee->employeeSchedules()
                 ->where(function ($query) use ($start) {
                     $query->whereNull('end_date')
@@ -102,20 +103,30 @@ class ScheduleAssignment
                 'employee_id' => $employee->id,
                 'schedule_id' => $schedule->id,
                 'start_date' => $start->toDateString(),
+                'end_date' => $end?->toDateString(),
             ]);
         });
 
         return [
-            ...$this->result($employee, $schedule, $start),
+            ...$this->result($employee, $schedule, $start, $end),
             'accion' => 'asignado',
-            'mensaje' => 'Horario '.$schedule->name.' asignado a '.$employee->name.' desde '.$start->toDateString().'.',
+            'mensaje' => 'Horario '.$schedule->name.' asignado a '.$employee->name.' '.$this->rangeText($start, $end).'.',
         ];
+    }
+
+    private function rangeText(Carbon $start, ?Carbon $end): string
+    {
+        if ($end === null) {
+            return 'desde '.$start->toDateString();
+        }
+
+        return 'del '.$start->toDateString().' al '.$end->toDateString();
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function result(Employee $employee, Schedule $schedule, Carbon $start): array
+    private function result(Employee $employee, Schedule $schedule, Carbon $start, ?Carbon $end): array
     {
         return [
             'empleado_id' => $employee->id,
@@ -127,6 +138,7 @@ class ScheduleAssignment
             'horario' => $schedule->name,
             'tolerancia_minutos' => (int) $schedule->tolerance_minutes,
             'desde' => $start->toDateString(),
+            'hasta' => $end?->toDateString(),
         ];
     }
 

@@ -150,6 +150,52 @@
                     </div>
                 @endif
             </div>
+
+            @unless(auth()->user()->isReadOnlyAdmin())
+                <div class="bw-card p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+                    <h3 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center border-b border-slate-100 pb-3">
+                        <i data-lucide="calendar-clock" class="w-4 h-4 mr-2 text-black"></i>
+                        Programar horario
+                    </h3>
+
+                    <form method="POST" action="{{ route('planning.schedules') }}" class="space-y-2">
+                        @csrf
+                        <input type="hidden" name="empleado" value="{{ $employee->id }}">
+                        <div>
+                            <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Horario</label>
+                            <select name="horario" required class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                                @foreach($schedules as $schedule)
+                                    <option value="{{ $schedule->id }}" @selected($currentSchedule && $currentSchedule->id === $schedule->id)>{{ $schedule->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Desde</label>
+                                <input type="date" name="desde" required value="{{ now()->toDateString() }}" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Hasta</label>
+                                <input type="date" name="hasta" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full bg-black hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-colors">
+                            Programar horario
+                        </button>
+                    </form>
+
+                    @if($employeeSchedules->isNotEmpty())
+                        <div class="pt-2 border-t border-slate-100 space-y-1">
+                            @foreach($employeeSchedules as $assignment)
+                                <div class="flex items-center justify-between text-[10px] font-semibold text-slate-500">
+                                    <span class="text-slate-800 font-bold">{{ $assignment->schedule->name }}</span>
+                                    <span class="font-mono">{{ $assignment->start_date?->format('d/m/Y') }} → {{ $assignment->end_date?->format('d/m/Y') ?? 'sin fin' }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endunless
         </div>
 
         <!-- Pestañas de Asistencia (Horas Trabajadas y Registro de Marcaciones) -->

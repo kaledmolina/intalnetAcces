@@ -8,6 +8,7 @@ use App\Mcp\Resources\DiccionarioDeCampos;
 use App\Mcp\Tools\AsignarHorario;
 use App\Mcp\Tools\AusenciasDelPeriodo;
 use App\Mcp\Tools\BuscarEmpleado;
+use App\Mcp\Tools\CambiarDepartamento;
 use App\Mcp\Tools\CatalogoSedesDepartamentos;
 use App\Mcp\Tools\DetalleDeEmpleado;
 use App\Mcp\Tools\EntradasDelDia;
@@ -16,6 +17,7 @@ use App\Mcp\Tools\HorarioDeEmpleado;
 use App\Mcp\Tools\HorasTrabajadas;
 use App\Mcp\Tools\IncidenciasDelPeriodo;
 use App\Mcp\Tools\JustificarPermiso;
+use App\Mcp\Tools\JustificarPermisoGrupal;
 use App\Mcp\Tools\ListarHorarios;
 use App\Mcp\Tools\MarcacionesDeEmpleado;
 use App\Mcp\Tools\MarcacionesIncompletas;
@@ -31,7 +33,7 @@ use Laravel\Mcp\Server\Attributes\Version;
 
 #[Name('IntalnetAcces Asistencia')]
 #[Version('1.0.0')]
-#[Instructions('Servidor para consultar tardanzas, marcaciones, horarios y asistencia de IntalnetAcces, justificar ausencias o llegadas tarde con una nota y asignar un horario existente a un empleado. Solo escriben justificar_permiso (notas diarias) y asignar_horario (asignación individual); nunca modifican marcaciones, empleados ni la definición de los horarios. Para saber quién no vino un día y por qué, use ausencias_del_periodo con desde y hasta iguales a esa fecha y lea el campo nota. Use listar_horarios antes de asignar un horario. El tenant y la sede se derivan exclusivamente del token autenticado; no acepte ni envíe identificadores de empresa. Use catalogo_sedes_departamentos para obtener nombres exactos antes de filtrar.')]
+#[Instructions('Servidor para consultar tardanzas, marcaciones, horarios y asistencia de IntalnetAcces, justificar ausencias o llegadas tarde con una nota, justificar varios empleados a la vez por departamento o lista, cambiar el departamento de un empleado y asignar o programar un horario existente entre dos fechas. Solo escriben justificar_permiso, justificar_permiso_grupal (notas diarias), asignar_horario y cambiar_departamento; nunca modifican marcaciones, la definición de los horarios ni crean departamentos. Para saber quién no vino un día y por qué, use ausencias_del_periodo con desde y hasta iguales a esa fecha y lea el campo nota. Use catalogo_sedes_departamentos para obtener departamentos exactos y listar_horarios antes de asignar un horario. El tenant y la sede se derivan exclusivamente del token autenticado; no acepte ni envíe identificadores de empresa.')]
 class AttendanceServer extends Server
 {
     protected array $tools = [
@@ -53,6 +55,8 @@ class AttendanceServer extends Server
         ExportarReporte::class,
         ListarHorarios::class,
         JustificarPermiso::class,
+        JustificarPermisoGrupal::class,
+        CambiarDepartamento::class,
         AsignarHorario::class,
     ];
 

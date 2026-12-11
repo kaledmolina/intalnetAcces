@@ -99,7 +99,7 @@ Expone consultas de asistencia a clientes de IA mediante el paquete oficial `lar
 
 ### Cómo funciona
 
-- **Escritura limitada:** las herramientas de consulta no cambian datos. Solo escriben `justificar_permiso` (notas en `employee_daily_notes`) y `asignar_horario` (asignación individual a un horario que ya existe). Nada modifica marcaciones, empleados ni la definición de los horarios.
+- **Escritura limitada:** las herramientas de consulta no cambian datos. Solo escriben `justificar_permiso` y `justificar_permiso_grupal` (notas en `employee_daily_notes`), `cambiar_departamento` (departamento del empleado) y `asignar_horario` (asignación individual a un horario que ya existe). Nada modifica marcaciones ni la definición de los horarios.
 - **Tenant y sede derivados del token:** el usuario autenticado determina la empresa y la sede. Ninguna herramienta acepta `tenant_id`, `company_id` ni similares. Si se pide una sede que el usuario no administra, la respuesta es una lista vacía con un mensaje claro.
 - **Tardanzas reutilizadas:** se leen `attendance_records.is_late` y `late_minutes`, calculados por `App\Services\HikvisionService` durante la sincronización. No se recalcula la tardanza en el MCP.
 - **Justificación:** se marca `justificada = true` cuando existe una nota en `employee_daily_notes` para ese empleado y esa fecha (la "justificación" que ya registra el panel).
@@ -120,8 +120,10 @@ Expone consultas de asistencia a clientes de IA mediante el paquete oficial `lar
 | `buscar_empleado` | `texto` (nombre, documento o número) | Id, nombre, documento, departamento y sede |
 | `horario_de_empleado` | `empleado` | Jornada, tolerancia e intervalos vigentes |
 | `listar_horarios` | — | Horarios de la empresa con id, nombre, tolerancia e intervalos |
-| `asignar_horario` | `empleado`, `horario` (id o nombre), `desde` (opcional) | Cambia el horario individual; verifica que el horario exista |
+| `asignar_horario` | `empleado`, `horario` (id o nombre), `desde` y `hasta` (opcionales) | Cambia o programa el horario individual entre dos fechas; verifica que el horario exista |
 | `justificar_permiso` | `empleado`, `dias` (lista `YYYY-MM-DD`, máx. 92), `nota` | Nota diaria de cada fecha; la ausencia o tardanza queda justificada |
+| `justificar_permiso_grupal` | `dias`, `nota`, `departamento` o `empleados` (opcionales) | Justifica los mismos días para un departamento, una lista de empleados o todo el personal |
+| `cambiar_departamento` | `empleado`, `departamento` (id o nombre; opcional) | Cambia el departamento del empleado o lo deja sin departamento |
 
 ### Exportes, prompts y recursos
 

@@ -87,17 +87,16 @@ class Employee extends Model
     }
 
     /**
-     * Obtener el horario activo actual del empleado.
+     * Obtener el horario activo del empleado para hoy.
+     *
+     * La asignación individual programada (con fecha de inicio y fin) manda
+     * sobre el horario del departamento, para poder cambiar turnos por semanas.
      */
     public function currentSchedule(): ?Schedule
     {
-        // PRIORIDAD 1: Horario del departamento (si el empleado pertenece a uno y este tiene horario)
-        if ($this->department_id && $this->department && $this->department->schedule_id) {
-            return $this->department->schedule;
-        }
-
-        // PRIORIDAD 2: Asignación de horario individual directa
+        // PRIORIDAD 1: Asignación de horario individual vigente hoy
         $activeAssign = $this->employeeSchedules()
+            ->where('start_date', '<=', now()->toDateString())
             ->where(function ($q) {
                 $q->whereNull('end_date')
                     ->orWhere('end_date', '>=', now()->toDateString());
@@ -107,6 +106,11 @@ class Employee extends Model
 
         if ($activeAssign) {
             return $activeAssign->schedule;
+        }
+
+        // PRIORIDAD 2: Horario del departamento (si el empleado pertenece a uno y este tiene horario)
+        if ($this->department_id && $this->department && $this->department->schedule_id) {
+            return $this->department->schedule;
         }
 
         // PRIORIDAD 3: Horario general por defecto de la empresa

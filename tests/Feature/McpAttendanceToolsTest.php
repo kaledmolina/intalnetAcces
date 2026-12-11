@@ -811,6 +811,66 @@ class McpAttendanceToolsTest extends TestCase
         $this->assertDatabaseCount('employee_schedules', 1);
     }
 
+    public function test_justificar_permiso_grupal_cambiar_departamento_y_programar_horario(): void
+    {
+        $oficina = Department::create([
+            'user_id' => $this->userA->id,
+            'name' => 'Oficina',
+        ]);
+
+        $tarde = Schedule::create([
+            'user_id' => $this->userA->id,
+            'name' => 'Tarde',
+            'tolerance_minutes' => 10,
+            'is_default' => false,
+        ]);
+
+        $grupal = $this->callTool($this->tokenA, 'justificar_permiso_grupal', [
+            'departamento' => 'Operaciones',
+            'dias' => ['2026-07-04', '2026-07-05'],
+            'nota' => 'Capacitación',
+        ]);
+
+        $grupal->assertOk();
+        $grupal->assertJsonPath('result.structuredContent.data.0.total_empleados', 1);
+        $grupal->assertJsonPath('result.structuredContent.data.0.total_dias', 2);
+        $this->assertDatabaseCount('employee_daily_notes', 2);
+        $this->assertDatabaseHas('employee_daily_notes', [
+            'employee_id' => $this->employeeAId,
+            'date' => '2026-07-05',
+            'note' => 'Capacitación',
+        ]);
+
+        $cambio = $this->callTool($this->tokenA, 'cambiar_departamento', [
+            'empleado' => '123456',
+            'departamento' => 'oficina',
+        ]);
+
+        $cambio->assertOk();
+        $cambio->assertJsonPath('result.structuredContent.data.0.departamento', 'Oficina');
+        $cambio->assertJsonPath('result.structuredContent.data.0.departamento_anterior', 'Operaciones');
+        $this->assertDatabaseHas('employees', [
+            'id' => $this->employeeAId,
+            'department_id' => $oficina->id,
+        ]);
+
+        $programado = $this->callTool($this->tokenA, 'asignar_horario', [
+            'empleado' => '123456',
+            'horario' => 'Tarde',
+            'desde' => '2026-07-01',
+            'hasta' => '2026-07-15',
+        ]);
+
+        $programado->assertOk();
+        $programado->assertJsonPath('result.structuredContent.data.0.hasta', '2026-07-15');
+        $this->assertDatabaseHas('employee_schedules', [
+            'employee_id' => $this->employeeAId,
+            'schedule_id' => $tarde->id,
+            'start_date' => '2026-07-01 00:00:00',
+            'end_date' => '2026-07-15 00:00:00',
+        ]);
+    }
+
     private function callMethod(string $token, string $method, array $params = []): TestResponse
     {
         return $this->postJson('/mcp/attendance', [
