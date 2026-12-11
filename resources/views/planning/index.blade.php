@@ -32,7 +32,7 @@
                         Elige un departamento o personas, marca los días en el calendario y escribe el motivo. Se guarda una nota por persona y día.
                     </p>
                 </div>
-                <span class="bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Hasta 92 días</span>
+                <span class="shrink-0 whitespace-nowrap bg-black text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase">Hasta 92 días</span>
             </div>
 
             <form method="POST" action="{{ route('planning.justify') }}" class="space-y-5">
@@ -100,7 +100,9 @@
                                         @php $date = $month->copy()->day($day); @endphp
                                         <button type="button"
                                                 data-planning-day="{{ $date->toDateString() }}"
-                                                class="planning-day h-7 w-full rounded-lg border border-transparent text-[10px] font-bold text-slate-600 hover:bg-slate-200 focus:outline-none {{ $date->isWeekend() ? 'text-slate-400' : '' }} {{ $date->isToday() ? 'border-black' : '' }}">
+                                                aria-pressed="false"
+                                                aria-label="{{ ucfirst($date->translatedFormat('l j \\de F \\de Y')) }}"
+                                                class="planning-day h-8 w-full rounded-lg border border-transparent text-[11px] font-bold text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-black {{ $date->isWeekend() ? 'text-slate-400' : '' }} {{ $date->isToday() ? 'border-black' : '' }}">
                                             {{ $day }}
                                         </button>
                                     @endfor
@@ -148,7 +150,7 @@
                         <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Horario</label>
                         <select name="horario" required class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
                             @foreach($schedules as $schedule)
-                                <option value="{{ $schedule->id }}">{{ $schedule->name }} — {{ $schedule->formatted_summary }}</option>
+                                <option value="{{ $schedule->id }}" title="{{ $schedule->formatted_summary }}">{{ $schedule->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -180,15 +182,15 @@
                     @csrf
                     <div>
                         <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Empleado</label>
-                        <select name="empleado" required class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                        <select name="empleado" id="planning_dept_employee" required class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
                             @foreach($employees as $employee)
-                                <option value="{{ $employee->id }}">{{ $employee->display_name }} — {{ $employee->department->name ?? 'Sin departamento' }}</option>
+                                <option value="{{ $employee->id }}" data-departamento="{{ $employee->department_id }}">{{ $employee->display_name }} — {{ $employee->department->name ?? 'Sin departamento' }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
                         <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Nuevo departamento</label>
-                        <select name="departamento" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                        <select name="departamento" id="planning_dept_target" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
                             <option value="">Sin departamento</option>
                             @foreach($departments as $department)
                                 <option value="{{ $department->id }}">{{ $department->name }}</option>
@@ -239,6 +241,53 @@
             </table>
         </div>
     </div>
+
+    <!-- Empleados con horario individual distinto al del departamento -->
+    <div class="bw-card p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+        <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center">
+                <i data-lucide="user-cog" class="w-4 h-4 mr-2"></i>
+                Horario individual distinto al departamento
+            </h3>
+            <span class="shrink-0 whitespace-nowrap bg-slate-100 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase border border-slate-200">
+                {{ $cambiosHorario->count() }} empleado(s)
+            </span>
+        </div>
+        <p class="text-[11px] text-slate-500 font-semibold mb-4">
+            Esta lista son los empleados que hoy usan un horario programado distinto al de su departamento. Su tardanza se calcula con el horario individual.
+        </p>
+
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[720px] text-left text-xs">
+                <thead class="bg-slate-100 text-slate-700 uppercase text-[10px] font-black tracking-wider border-b border-slate-200">
+                    <tr>
+                        <th class="px-3 py-2.5">Empleado</th>
+                        <th class="px-3 py-2.5">Departamento</th>
+                        <th class="px-3 py-2.5">Horario del departamento</th>
+                        <th class="px-3 py-2.5">Horario individual</th>
+                        <th class="px-3 py-2.5">Desde</th>
+                        <th class="px-3 py-2.5">Hasta</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                    @forelse($cambiosHorario as $cambio)
+                        <tr class="hover:bg-slate-50">
+                            <td class="px-3 py-2.5 font-bold text-slate-900">{{ $cambio['empleado']->display_name }}</td>
+                            <td class="px-3 py-2.5 text-slate-500 font-semibold">{{ $cambio['departamento']->name }}</td>
+                            <td class="px-3 py-2.5 font-semibold text-slate-800">{{ $cambio['horario_departamento']->name }}</td>
+                            <td class="px-3 py-2.5 font-semibold text-slate-800">{{ $cambio['horario_individual']->name }}</td>
+                            <td class="px-3 py-2.5 font-mono text-slate-600">{{ $cambio['desde']?->toDateString() }}</td>
+                            <td class="px-3 py-2.5 font-mono text-slate-600">{{ $cambio['hasta']?->toDateString() ?? 'Sin fin' }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-3 py-6 text-center text-slate-400 font-semibold">Todos los empleados activos siguen el horario de su departamento.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 @endsection
 
@@ -257,8 +306,11 @@
 
             buttons.forEach(button => {
                 const active = days.has(button.dataset.planningDay);
-                button.classList.toggle('bg-black', active);
-                button.classList.toggle('text-white', active);
+                // Estilo en línea: gana sobre hover:bg-slate-100, si no el día
+                // seleccionado se ve gris al pasar el mouse.
+                button.style.backgroundColor = active ? '#000000' : '';
+                button.style.color = active ? '#ffffff' : '';
+                button.setAttribute('aria-pressed', active ? 'true' : 'false');
             });
 
             if (box) {
@@ -299,6 +351,24 @@
             days.clear();
             render();
         });
+
+        // Al elegir un empleado, preselectiona su departamento actual.
+        const departmentEmployee = document.getElementById('planning_dept_employee');
+        const departmentTarget = document.getElementById('planning_dept_target');
+
+        function syncDepartment() {
+            if (!departmentEmployee || !departmentTarget) return;
+
+            const option = departmentEmployee.selectedOptions[0];
+            const current = option?.dataset.departamento ?? '';
+
+            departmentTarget.value = current && departmentTarget.querySelector(`option[value="${current}"]`)
+                ? current
+                : '';
+        }
+
+        departmentEmployee?.addEventListener('change', syncDepartment);
+        syncDepartment();
 
         render();
     })();

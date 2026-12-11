@@ -79,6 +79,83 @@ class PlanningWebTest extends TestCase
         $this->assertSame($department->id, $employees[1]->department_id);
     }
 
+    public function test_lista_empleados_con_horario_individual_distinto_al_departamento(): void
+    {
+        [$user, $department, $employees] = $this->escenario();
+
+        $departamentoSchedule = Schedule::create([
+            'user_id' => $user->id,
+            'name' => 'Oficina 08:00',
+            'tolerance_minutes' => 5,
+        ]);
+        $department->update(['schedule_id' => $departamentoSchedule->id]);
+
+        $tarde = Schedule::create([
+            'user_id' => $user->id,
+            'name' => 'Tarde 14:00',
+            'tolerance_minutes' => 5,
+        ]);
+
+        $employees[0]->employeeSchedules()->create([
+            'schedule_id' => $tarde->id,
+            'start_date' => now()->subDay()->toDateString(),
+            'end_date' => now()->addWeek()->toDateString(),
+        ]);
+
+        // El segundo empleado usa el mismo horario del departamento: no debe
+        // aparecer en la lista.
+        $employees[1]->employeeSchedules()->create([
+            'schedule_id' => $departamentoSchedule->id,
+            'start_date' => now()->subDay()->toDateString(),
+        ]);
+
+        $response = $this->actingAs($user)->get(route('planning.index'));
+
+        $response->assertOk()
+            ->assertSee('Horario individual distinto al departamento')
+            ->assertSee('1 empleado(s)');
+
+        // Solo revisamos la tabla nueva: los nombres también salen en los
+        // selectores de los formularios.
+        $seccion = strstr((string) $response->getContent(), 'Horario individual distinto al departamento');
+
+        $this->assertStringContainsString($employees[0]->display_name, (string) $seccion);
+        $this->assertStringContainsString('Tarde 14:00', (string) $seccion);
+        $this->assertStringContainsString('Oficina 08:00', (string) $seccion);
+        $this->assertStringNotContainsString($employees[1]->display_name, (string) $seccion);
+    }
+
+    public function test_el_horario_individual_manda_solo_dentro_de_sus_fechas(): void
+    {
+        [$user, $department, $employees] = $this->escenario();
+
+        $departamentoSchedule = Schedule::create([
+            'user_id' => $user->id,
+            'name' => 'Oficina 08:00',
+            'tolerance_minutes' => 5,
+        ]);
+        $department->update(['schedule_id' => $departamentoSchedule->id]);
+
+        $tarde = Schedule::create([
+            'user_id' => $user->id,
+            'name' => 'Tarde 14:00',
+            'tolerance_minutes' => 10,
+        ]);
+
+        $employees[0]->employeeSchedules()->create([
+            'schedule_id' => $tarde->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-15',
+        ]);
+
+        $employee = $employees[0]->fresh();
+
+        $this->assertSame($tarde->id, $employee->scheduleOn('2026-12-10')?->id);
+        $this->assertSame($departamentoSchedule->id, $employee->scheduleOn('2026-12-16')?->id);
+        $this->assertSame($departamentoSchedule->id, $employee->scheduleOn('2026-11-30')?->id);
+        $this->assertSame($departamentoSchedule->id, $employees[1]->fresh()->scheduleOn('2026-12-10')?->id);
+    }
+
     /**
      * @return array{0: User, 1: Department, 2: array<int, Employee>}
      */

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\EmployeeName;
 use App\Traits\BelongsToTenant;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -94,12 +95,27 @@ class Employee extends Model
      */
     public function currentSchedule(): ?Schedule
     {
-        // PRIORIDAD 1: Asignación de horario individual vigente hoy
+        return $this->scheduleOn(now());
+    }
+
+    /**
+     * Horario vigente del empleado en una fecha concreta.
+     *
+     * Se usa para calcular tardanzas de marcaciones de días pasados: la
+     * programación individual puede haber cambiado desde entonces.
+     */
+    public function scheduleOn(Carbon|string $date): ?Schedule
+    {
+        $day = $date instanceof Carbon
+            ? $date->toDateString()
+            : Carbon::parse($date)->toDateString();
+
+        // PRIORIDAD 1: Asignación de horario individual vigente en la fecha
         $activeAssign = $this->employeeSchedules()
-            ->where('start_date', '<=', now()->toDateString())
-            ->where(function ($q) {
+            ->where('start_date', '<=', $day)
+            ->where(function ($q) use ($day) {
                 $q->whereNull('end_date')
-                    ->orWhere('end_date', '>=', now()->toDateString());
+                    ->orWhere('end_date', '>=', $day);
             })
             ->latest('start_date')
             ->first();

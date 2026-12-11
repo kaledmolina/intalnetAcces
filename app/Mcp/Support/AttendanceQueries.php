@@ -103,7 +103,7 @@ class AttendanceQueries
             $first = $punches->sortBy('event_time')->first();
             $entrada = $first->event_time->copy()->setTimezone($timezone);
 
-            $schedule = $this->scheduleFor($employee, $defaultSchedule);
+            $schedule = $this->scheduleFor($employee, $defaultSchedule, $fecha);
             $day = $schedule?->days?->first(fn ($item) => (int) $item->day_of_week === $dayOfWeek);
             $horarioEntrada = ($day && $day->is_working_day) ? $day->entry_time : null;
 
@@ -238,7 +238,7 @@ class AttendanceQueries
             $marcoSalida = $ultimaMarcacion->attendance_type === 'check_out';
             $salida = $marcoSalida ? $ultima : null;
 
-            $schedule = $this->scheduleFor($employee, $defaultSchedule);
+            $schedule = $this->scheduleFor($employee, $defaultSchedule, $fecha);
             $day = $schedule?->days?->first(fn ($item) => (int) $item->day_of_week === $dayOfWeek);
             $horarioSalida = ($day && $day->is_working_day) ? $day->exit_time : null;
 
@@ -701,22 +701,22 @@ class AttendanceQueries
         $sinHorario = 0;
 
         foreach ($employees as $employee) {
-            $schedule = $this->scheduleFor($employee, $defaultSchedule);
-
-            if (! $schedule) {
-                $sinHorario++;
-
-                continue;
-            }
-
-            $workingDays = $schedule->days->keyBy('day_of_week');
+            $sinHorarioEmpleado = false;
 
             foreach ($dates as $date) {
                 if (Carbon::parse($date)->greaterThan($today)) {
                     continue;
                 }
 
-                $day = $workingDays->get(Carbon::parse($date)->dayOfWeekIso);
+                $schedule = $this->scheduleFor($employee, $defaultSchedule, $date);
+
+                if (! $schedule) {
+                    $sinHorarioEmpleado = true;
+
+                    continue;
+                }
+
+                $day = $schedule->days->firstWhere('day_of_week', Carbon::parse($date)->dayOfWeekIso);
 
                 if (! $day || ! $day->is_working_day) {
                     continue;
@@ -740,6 +740,10 @@ class AttendanceQueries
                     'nota' => $note?->note,
                     'nota_autor' => $note?->user?->name,
                 ];
+            }
+
+            if ($sinHorarioEmpleado) {
+                $sinHorario++;
             }
         }
 
@@ -915,7 +919,7 @@ class AttendanceQueries
             }
 
             $calendarDate = Carbon::parse($date);
-            $schedule = $this->scheduleFor($employee, $defaultSchedule);
+            $schedule = $this->scheduleFor($employee, $defaultSchedule, $date);
             $day = $schedule?->days->firstWhere('day_of_week', $calendarDate->dayOfWeekIso);
 
             $rows[] = [
@@ -968,8 +972,7 @@ class AttendanceQueries
         $rows = [];
 
         foreach ($employees as $employee) {
-            $schedule = $this->scheduleFor($employee, $defaultSchedule);
-            $workingDays = $schedule?->days->keyBy('day_of_week');
+            $sinHorarioEmpleado = false;
 
             $programmed = 0;
             $worked = 0;
@@ -983,7 +986,9 @@ class AttendanceQueries
                     continue;
                 }
 
-                $day = $workingDays?->get(Carbon::parse($date)->dayOfWeekIso);
+                $schedule = $this->scheduleFor($employee, $defaultSchedule, $date);
+                $sinHorarioEmpleado = $sinHorarioEmpleado || $schedule === null;
+                $day = $schedule?->days?->firstWhere('day_of_week', Carbon::parse($date)->dayOfWeekIso);
                 $isWorking = $day && $day->is_working_day;
 
                 if ($isWorking) {
@@ -1030,7 +1035,7 @@ class AttendanceQueries
                 'documento' => $employee->document_id,
                 'sede' => $this->employeeSede($employee),
                 'departamento' => $employee->department?->name,
-                'sin_horario' => $schedule === null,
+                'sin_horario' => $sinHorarioEmpleado,
                 'dias_programados' => $scheduledDays,
                 'dias_con_jornada_valida' => $validDays,
                 'dias_sin_marcacion' => $missingDays,
@@ -1405,7 +1410,7 @@ class AttendanceQueries
             $punches = $group->sortBy('event_time')->values();
             $lastPunch = $punches->last();
 
-            $schedule = $this->scheduleFor($employee, $defaultSchedule);
+            $schedule = $this->scheduleFor($employee, $defaultSchedule, $date);
             $day = $schedule?->days->firstWhere('day_of_week', Carbon::parse($date)->dayOfWeekIso);
 
             $earlyExit = EarlyExitRule::detect(
@@ -1483,19 +1488,31 @@ class AttendanceQueries
         return $query;
     }
 
-    private function scheduleFor(Employee $employee, ?Schedule $default): ?Schedule
+    /**
+     * Horario del empleado en una fecha (por defecto hoy).
+     *
+     * Misma prioridad que Employee::scheduleOn(): asignación individual
+     * vigente, luego horario del departamento, luego el predeterminado.
+     */
+    private function scheduleFor(Employee $employee, ?Schedule $default, ?string $date = null): ?Schedule
     {
+        $day = $date !== null ? Carbon::parse($date)->toDateString() : now()->toDateString();
+
+        $assignment = $employee->employeeSchedules
+            ->filter(fn ($item) => $item->start_date === null || $item->start_date->toDateString() <= $day)
+            ->filter(fn ($item) => $item->end_date === null || $item->end_date->toDateString() >= $day)
+            ->sortByDesc(fn ($item) => $item->start_date?->timestamp ?? 0)
+            ->first();
+
+        if ($assignment?->schedule) {
+            return $assignment->schedule;
+        }
+
         if ($employee->department?->schedule) {
             return $employee->department->schedule;
         }
 
-        $today = now()->toDateString();
-        $assignment = $employee->employeeSchedules
-            ->filter(fn ($item) => $item->end_date === null || $item->end_date->toDateString() >= $today)
-            ->sortByDesc(fn ($item) => $item->start_date?->timestamp ?? 0)
-            ->first();
-
-        return $assignment?->schedule ?? $default;
+        return $default;
     }
 
     private function constrainEmployeeSede(Builder $employee, ?string $sede): void

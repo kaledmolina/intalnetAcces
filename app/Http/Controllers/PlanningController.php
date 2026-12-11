@@ -10,6 +10,7 @@ use App\Services\AbsenceJustification;
 use App\Services\DepartmentAssignment;
 use App\Services\ScheduleAssignment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * Planificación: justificar ausencias en bloque, programar horarios y cambiar
@@ -29,7 +30,52 @@ class PlanningController extends Controller
             ->limit(20)
             ->get();
 
-        return view('planning.index', compact('departments', 'schedules', 'employees', 'programaciones'));
+        $cambiosHorario = $this->schedulesDifferentFromDepartment();
+
+        return view('planning.index', compact('departments', 'schedules', 'employees', 'programaciones', 'cambiosHorario'));
+    }
+
+    /**
+     * Empleados activos cuyo horario individual vigente hoy no es el de su
+     * departamento. Son los que cambian de jornada por una programación.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function schedulesDifferentFromDepartment()
+    {
+        $today = now()->toDateString();
+
+        return Employee::with(['department.schedule', 'employeeSchedules.schedule'])
+            ->where('is_active', true)
+            ->whereHas('department', fn ($query) => $query->whereNotNull('schedule_id'))
+            ->orderBy('name')
+            ->get()
+            ->map(function (Employee $employee) use ($today) {
+                $asignacion = $employee->employeeSchedules
+                    ->filter(fn (EmployeeSchedule $item) => $item->start_date !== null
+                        && $item->start_date->toDateString() <= $today
+                        && ($item->end_date === null || $item->end_date->toDateString() >= $today))
+                    ->sortByDesc(fn (EmployeeSchedule $item) => $item->start_date?->timestamp ?? 0)
+                    ->first();
+
+                $departamento = $employee->department;
+
+                if ($asignacion?->schedule === null
+                    || (int) $asignacion->schedule_id === (int) $departamento->schedule_id) {
+                    return null;
+                }
+
+                return [
+                    'empleado' => $employee,
+                    'departamento' => $departamento,
+                    'horario_departamento' => $departamento->schedule,
+                    'horario_individual' => $asignacion->schedule,
+                    'desde' => $asignacion->start_date,
+                    'hasta' => $asignacion->end_date,
+                ];
+            })
+            ->filter()
+            ->values();
     }
 
     public function justify(Request $request)

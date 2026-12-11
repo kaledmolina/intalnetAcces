@@ -362,6 +362,83 @@ class HikvisionService
     }
 
     /**
+     * Tardanza de una marcación según el horario vigente en su propia fecha.
+     *
+     * Usa `scheduleOn()` y no el horario de hoy: una marcación de la semana
+     * pasada se juzga con el turno que el empleado tenía ese día.
+     *
+     * @return array{is_late: bool, late_minutes: int, closest: array<string, mixed>|null}
+     */
+    public function lateStatusFor(Employee $employee, Carbon $eventTime): array
+    {
+        $schedule = $employee->scheduleOn($eventTime);
+        $isLate = false;
+        $lateMinutes = 0;
+        $closest = null;
+
+        if ($schedule) {
+            $dayConfig = $schedule->days()->where('day_of_week', $eventTime->dayOfWeekIso)->first();
+
+            if ($dayConfig && $dayConfig->is_working_day) {
+                $expectedTimes = [];
+                $baseDate = $eventTime->toDateString();
+
+                if ($dayConfig->entry_time) {
+                    $expectedTimes['entry'] = ['time' => Carbon::parse($baseDate.' '.$dayConfig->entry_time), 'type' => 'in', 'check_tardiness' => true];
+                }
+                if ($dayConfig->break_start_time) {
+                    $expectedTimes['break_start'] = ['time' => Carbon::parse($baseDate.' '.$dayConfig->break_start_time), 'type' => 'out', 'check_tardiness' => false];
+                }
+                if ($dayConfig->break_end_time) {
+                    $expectedTimes['break_end'] = ['time' => Carbon::parse($baseDate.' '.$dayConfig->break_end_time), 'type' => 'in', 'check_tardiness' => $schedule->check_break_tardiness];
+                }
+                if ($dayConfig->exit_time) {
+                    $expectedTimes['exit'] = ['time' => Carbon::parse($baseDate.' '.$dayConfig->exit_time), 'type' => 'out', 'check_tardiness' => false];
+                }
+
+                $minDiff = PHP_INT_MAX;
+
+                foreach ($expectedTimes as $key => $data) {
+                    $diff = abs($eventTime->diffInMinutes($data['time'], false));
+                    if ($diff < $minDiff) {
+                        $minDiff = $diff;
+                        $closest = $data;
+                    }
+                }
+
+                if ($closest && $closest['type'] === 'in' && $closest['check_tardiness']) {
+                    $toleranceDeadline = (clone $closest['time'])->addMinutes($schedule->tolerance_minutes);
+
+                    // Si marca después de la tolerancia y dentro de 4 horas
+                    if ($eventTime->greaterThan($toleranceDeadline) && $eventTime->diffInHours($closest['time']) < 4) {
+                        $isLate = true;
+                        $lateMinutes = $eventTime->diffInMinutes($closest['time']);
+                    }
+                }
+
+                // Si es la primera marcación del día y es después de la tolerancia de entrada, siempre es tardanza
+                // Esto cubre casos donde el empleado olvidó marcar entrada y solo marca salida a almorzar
+                if (! $isLate && isset($expectedTimes['entry'])) {
+                    $entryToleranceDeadline = (clone $expectedTimes['entry']['time'])->addMinutes($schedule->tolerance_minutes);
+                    if ($eventTime->greaterThan($entryToleranceDeadline)) {
+                        $hasEarlierPunch = AttendanceRecord::where('employee_id', $employee->id)
+                            ->whereDate('event_time', $eventTime->toDateString())
+                            ->where('event_time', '<', $eventTime->format('Y-m-d H:i:s'))
+                            ->exists();
+
+                        if (! $hasEarlierPunch) {
+                            $isLate = true;
+                            $lateMinutes = $eventTime->diffInMinutes($expectedTimes['entry']['time']);
+                        }
+                    }
+                }
+            }
+        }
+
+        return ['is_late' => $isLate, 'late_minutes' => (int) $lateMinutes, 'closest' => $closest];
+    }
+
+    /**
      * Obtener marcaciones de asistencia (AcsEvents) desde el huellero.
      */
     public function syncEventsFromDevice(Device $device, ?Carbon $startDate = null, ?Carbon $endDate = null): int
@@ -465,69 +542,10 @@ class HikvisionService
                             }
                         }
 
-                        $schedule = $employee->currentSchedule();
-                        $isLate = false;
-                        $lateMinutes = 0;
-
-                        if ($schedule) {
-                            $dayConfig = $schedule->days()->where('day_of_week', $eventTime->dayOfWeekIso)->first();
-
-                            if ($dayConfig && $dayConfig->is_working_day) {
-                                $expectedTimes = [];
-                                $baseDate = $eventTime->toDateString();
-
-                                if ($dayConfig->entry_time) {
-                                    $expectedTimes['entry'] = ['time' => Carbon::parse($baseDate.' '.$dayConfig->entry_time), 'type' => 'in', 'check_tardiness' => true];
-                                }
-                                if ($dayConfig->break_start_time) {
-                                    $expectedTimes['break_start'] = ['time' => Carbon::parse($baseDate.' '.$dayConfig->break_start_time), 'type' => 'out', 'check_tardiness' => false];
-                                }
-                                if ($dayConfig->break_end_time) {
-                                    $expectedTimes['break_end'] = ['time' => Carbon::parse($baseDate.' '.$dayConfig->break_end_time), 'type' => 'in', 'check_tardiness' => $schedule->check_break_tardiness];
-                                }
-                                if ($dayConfig->exit_time) {
-                                    $expectedTimes['exit'] = ['time' => Carbon::parse($baseDate.' '.$dayConfig->exit_time), 'type' => 'out', 'check_tardiness' => false];
-                                }
-
-                                $closest = null;
-                                $minDiff = PHP_INT_MAX;
-
-                                foreach ($expectedTimes as $key => $data) {
-                                    $diff = abs($eventTime->diffInMinutes($data['time'], false));
-                                    if ($diff < $minDiff) {
-                                        $minDiff = $diff;
-                                        $closest = $data;
-                                    }
-                                }
-
-                                if ($closest && $closest['type'] === 'in' && $closest['check_tardiness']) {
-                                    $toleranceDeadline = (clone $closest['time'])->addMinutes($schedule->tolerance_minutes);
-
-                                    // Si marca después de la tolerancia y dentro de 4 horas
-                                    if ($eventTime->greaterThan($toleranceDeadline) && $eventTime->diffInHours($closest['time']) < 4) {
-                                        $isLate = true;
-                                        $lateMinutes = $eventTime->diffInMinutes($closest['time']);
-                                    }
-                                }
-
-                                // Si es la primera marcación del día y es después de la tolerancia de entrada, siempre es tardanza
-                                // Esto cubre casos donde el empleado olvidó marcar entrada y solo marca salida a almorzar
-                                if (! $isLate && isset($expectedTimes['entry'])) {
-                                    $entryToleranceDeadline = (clone $expectedTimes['entry']['time'])->addMinutes($schedule->tolerance_minutes);
-                                    if ($eventTime->greaterThan($entryToleranceDeadline)) {
-                                        $hasEarlierPunch = AttendanceRecord::where('employee_id', $employee->id)
-                                            ->whereDate('event_time', $eventTime->toDateString())
-                                            ->where('event_time', '<', $eventTime->format('Y-m-d H:i:s'))
-                                            ->exists();
-
-                                        if (! $hasEarlierPunch) {
-                                            $isLate = true;
-                                            $lateMinutes = $eventTime->diffInMinutes($expectedTimes['entry']['time']);
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        $late = $this->lateStatusFor($employee, $eventTime);
+                        $isLate = $late['is_late'];
+                        $lateMinutes = $late['late_minutes'];
+                        $closest = $late['closest'];
 
                         $rawStatus = isset($event['attendanceStatus']) ? strtolower($event['attendanceStatus']) : 'auto';
                         $attendanceType = 'auto';
