@@ -927,6 +927,41 @@ class McpAttendanceToolsTest extends TestCase
         $response->assertJsonMissing(['huellero' => 'Huellero Norte']);
     }
 
+    public function test_entradas_y_tardanzas_incluyen_estado_de_huelleros_cuando_no_hay_datos(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+
+        Device::create([
+            'user_id' => $this->userA->id,
+            'name' => 'Huellero Entrada',
+            'ip_address' => '10.0.0.10',
+            'username' => 'admin',
+            'password' => 'secret',
+            'location' => 'Central',
+            'status' => 'online',
+            'last_sync_at' => now()->subMinutes(2),
+        ]);
+
+        $sinTardanzas = $this->callTool($this->tokenA, 'tardanzas_del_dia', ['fecha' => '2026-11-19']);
+
+        $sinTardanzas->assertOk();
+        $sinTardanzas->assertJsonPath('result.structuredContent.total', 0);
+        $sinTardanzas->assertJsonPath('result.structuredContent.estado_huelleros.evaluacion', 'huelleros_conectados');
+        $sinTardanzas->assertJsonPath('result.structuredContent.estado_huelleros.data.0.huellero', 'Huellero Entrada');
+
+        $sinEntradas = $this->callTool($this->tokenA, 'entradas_del_dia', ['fecha' => '2026-11-19']);
+
+        $sinEntradas->assertOk();
+        $sinEntradas->assertJsonPath('result.structuredContent.total', 0);
+        $sinEntradas->assertJsonPath('result.structuredContent.estado_huelleros.evaluacion', 'huelleros_conectados');
+
+        $conTardanzas = $this->callTool($this->tokenA, 'tardanzas_del_dia', ['fecha' => self::FECHA]);
+
+        $conTardanzas->assertOk();
+        $conTardanzas->assertJsonPath('result.structuredContent.total', 1);
+        $this->assertArrayNotHasKey('estado_huelleros', $conTardanzas->json('result.structuredContent'));
+    }
+
     private function callMethod(string $token, string $method, array $params = []): TestResponse
     {
         return $this->postJson('/mcp/attendance', [

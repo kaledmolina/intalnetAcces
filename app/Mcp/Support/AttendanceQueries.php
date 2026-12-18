@@ -47,7 +47,13 @@ class AttendanceQueries
 
         [$rows, $total] = $this->lateRows($fecha, $fecha, $sede, null);
 
-        return $this->payload($rows, $total, 'No se encontraron tardanzas para la fecha indicada.');
+        $payload = $this->payload($rows, $total, 'No se encontraron tardanzas para la fecha indicada.');
+
+        if ($total === 0) {
+            $payload['estado_huelleros'] = $this->estadoHuelleros($sede);
+        }
+
+        return $payload;
     }
 
     /**
@@ -151,7 +157,7 @@ class AttendanceQueries
         $primero = $rows[0] ?? null;
         $ultimo = $total > 0 ? $rows[$total - 1] : null;
 
-        return [
+        $payload = [
             ...$this->payload($rows, $total, 'No se encontraron marcaciones para la fecha indicada.', $limite),
             'fecha' => $fecha,
             'zona_horaria' => $timezone,
@@ -175,6 +181,12 @@ class AttendanceQueries
             ],
             'empleados_sin_marcacion' => $empleadosSinMarcacion,
         ];
+
+        if ($total === 0) {
+            $payload['estado_huelleros'] = $this->estadoHuelleros($sede);
+        }
+
+        return $payload;
     }
 
     /**

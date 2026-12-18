@@ -9,7 +9,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Tardanzas registradas en un día (por defecto hoy), con filtro opcional por sede. Solo lectura.')]
+#[Description('Tardanzas registradas en un día (por defecto hoy), con filtro opcional por sede. Si no hay tardanzas (total 0), la respuesta incluye automáticamente el campo estado_huelleros con la conexión de los huelleros de la sede. Solo lectura.')]
 class TardanzasDelDia extends ReadOnlyAttendanceTool
 {
     protected string $name = 'tardanzas_del_dia';
