@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\PlanningChange;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
@@ -45,7 +46,21 @@ class DepartmentAssignment
             ]);
         }
 
+        $anteriorId = $employee->department_id;
+
         $employee->update(['department_id' => $department?->id]);
+
+        if ((int) $anteriorId !== (int) $department?->id) {
+            (new PlanningChanges($this->user))->record(
+                $employee,
+                PlanningChange::TIPO_DEPARTAMENTO,
+                $employee->name.' pasó de '.($anterior ?? 'sin departamento').' a '.($department?->name ?? 'sin departamento').'.',
+                [
+                    'antes_id' => $anteriorId,
+                    'despues_id' => $department?->id,
+                ],
+            );
+        }
 
         return [
             'empleado_id' => $employee->id,

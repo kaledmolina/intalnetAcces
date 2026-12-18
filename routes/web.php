@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\McpTokenController;
 use App\Http\Controllers\NoveltyController;
@@ -68,6 +69,11 @@ Route::middleware('auth')->group(function () {
         // Planificación masiva: permisos, horarios y departamentos
         Route::post('/planificacion/ausencias', [PlanningController::class, 'justify'])->name('planning.justify');
         Route::post('/planificacion/horarios', [PlanningController::class, 'assignSchedule'])->name('planning.schedules');
+        Route::post('/planificacion/horarios/impacto', [PlanningController::class, 'previewSchedule'])->name('planning.schedules.preview');
+        Route::post('/planificacion/horarios/bloque', [PlanningController::class, 'assignScheduleBulk'])->name('planning.schedules.bulk');
+        Route::post('/planificacion/cambios/{change}/deshacer', [PlanningController::class, 'undoChange'])->name('planning.changes.undo');
+        Route::post('/planificacion/feriados', [HolidayController::class, 'store'])->name('holidays.store');
+        Route::delete('/planificacion/feriados/{holiday}', [HolidayController::class, 'destroy'])->name('holidays.destroy');
         Route::post('/planificacion/departamento', [PlanningController::class, 'changeDepartment'])->name('planning.department');
 
         // Marcaciones

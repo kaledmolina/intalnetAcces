@@ -4,8 +4,10 @@ namespace App\Mcp\Support;
 
 use App\Models\AttendanceRecord;
 use App\Models\Department;
+use App\Models\Device;
 use App\Models\Employee;
 use App\Models\EmployeeDailyNote;
+use App\Models\Holiday;
 use App\Models\Schedule;
 use App\Models\ScheduleDay;
 use App\Models\Sede;
@@ -431,6 +433,95 @@ class AttendanceQueries
     /**
      * @return array<string, mixed>
      */
+    /**
+     * Estado de los huelleros visibles para el usuario: conexión reportada y
+     * última sincronización. Sirve para saber si la falta de marcaciones es
+     * porque nadie llegó o porque el huellero no está reportando.
+     *
+     * @return array<string, mixed>
+     */
+    public function estadoHuelleros(?string $sede = null): array
+    {
+        if (! $this->sedeAllowed($sede)) {
+            return $this->denied();
+        }
+
+        $devices = Device::with(['tenant.sedeRelation'])->orderBy('name')->get();
+
+        if ($sede !== null && $sede !== '') {
+            $devices = $devices->filter(function (Device $device) use ($sede) {
+                $tenantSede = $device->tenant?->sedeRelation?->code ?? $device->tenant?->sedeRelation?->name ?? $device->tenant?->sede;
+
+                return ($tenantSede !== null && strcasecmp($tenantSede, $sede) === 0)
+                    || ($device->location !== null && strcasecmp($device->location, $sede) === 0);
+            });
+        }
+
+        $now = now();
+        $staleMinutes = 30;
+        $rows = [];
+        $sinConexion = 0;
+
+        foreach ($devices as $device) {
+            $lastSync = $device->last_sync_at;
+            $minutes = $lastSync ? (int) $lastSync->diffInMinutes($now, true) : null;
+            $reporteReciente = $lastSync !== null && $minutes <= $staleMinutes;
+            $estado = $device->status ?: 'unknown';
+
+            if ($estado === 'offline') {
+                $conexion = 'desconectado';
+            } elseif ($estado === 'online' && $reporteReciente) {
+                $conexion = 'conectado';
+            } else {
+                $conexion = 'sin_reporte_reciente';
+            }
+
+            if ($conexion !== 'conectado') {
+                $sinConexion++;
+            }
+
+            $rows[] = [
+                'huellero' => $device->name,
+                'ubicacion' => $device->location,
+                'estado_reportado' => $estado,
+                'conexion' => $conexion,
+                'ultima_sincronizacion' => $lastSync ? $this->iso($lastSync) : null,
+                'minutos_sin_sincronizar' => $minutes,
+                'reporte_reciente' => $reporteReciente,
+            ];
+        }
+
+        $lastRecord = AttendanceRecord::max('event_time');
+        $lastRecordAt = $lastRecord ? Carbon::parse($lastRecord, config('app.timezone')) : null;
+        $minutesSinceRecord = $lastRecordAt ? (int) $lastRecordAt->diffInMinutes($now, true) : null;
+        $hayDesconexion = $sinConexion > 0;
+
+        if ($rows === []) {
+            $evaluacion = 'sin_huelleros_registrados';
+        } elseif ($hayDesconexion) {
+            $evaluacion = 'hay_huelleros_sin_conexion';
+        } else {
+            $evaluacion = 'huelleros_conectados';
+        }
+
+        $mensaje = match ($evaluacion) {
+            'sin_huelleros_registrados' => 'No hay huelleros registrados para esta sede. No se puede confirmar si la falta de marcaciones es por desconexión.',
+            'hay_huelleros_sin_conexion' => 'Al menos un huellero está desconectado o sin reporte reciente. Si faltan marcaciones, puede ser por falla de conexión y no porque nadie haya llegado.',
+            default => 'Todos los huelleros reportan conexión reciente.',
+        };
+
+        return [
+            ...$this->payload($rows, count($rows), 'No hay huelleros registrados para esta sede.'),
+            'ahora' => $this->iso($now),
+            'limite_reporte_minutos' => $staleMinutes,
+            'ultima_marcacion_recibida' => $lastRecordAt ? $this->iso($lastRecordAt) : null,
+            'minutos_sin_marcaciones' => $minutesSinceRecord,
+            'hay_desconexion' => $hayDesconexion,
+            'evaluacion' => $evaluacion,
+            'mensaje' => $mensaje,
+        ];
+    }
+
     public function marcacionesDeEmpleado(string $identificador, string $desde, string $hasta): array
     {
         $employee = $this->resolveEmployee($identificador);
@@ -697,14 +788,22 @@ class AttendanceQueries
             ->get()
             ->keyBy(fn (EmployeeDailyNote $note) => $note->employee_id.'|'.Carbon::parse($note->date)->toDateString());
 
+        $feriados = Holiday::whereBetween('date', [$desde, $hasta])->get();
+
         $rows = [];
         $sinHorario = 0;
 
         foreach ($employees as $employee) {
             $sinHorarioEmpleado = false;
+            $sedeEmpleado = $this->employeeSede($employee);
 
             foreach ($dates as $date) {
                 if (Carbon::parse($date)->greaterThan($today)) {
+                    continue;
+                }
+
+                // Un feriado no es una ausencia.
+                if (Holiday::covers($date, $sedeEmpleado, $feriados) !== null) {
                     continue;
                 }
 

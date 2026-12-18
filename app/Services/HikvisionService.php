@@ -371,7 +371,17 @@ class HikvisionService
      */
     public function lateStatusFor(Employee $employee, Carbon $eventTime): array
     {
-        $schedule = $employee->scheduleOn($eventTime);
+        return $this->lateStatusForSchedule($employee, $employee->scheduleOn($eventTime), $eventTime);
+    }
+
+    /**
+     * Igual que lateStatusFor(), pero con un horario propuesto. Sirve para
+     * mostrar el impacto antes de programar un horario.
+     *
+     * @return array{is_late: bool, late_minutes: int, closest: array<string, mixed>|null}
+     */
+    public function lateStatusForSchedule(Employee $employee, ?Schedule $schedule, Carbon $eventTime): array
+    {
         $isLate = false;
         $lateMinutes = 0;
         $closest = null;

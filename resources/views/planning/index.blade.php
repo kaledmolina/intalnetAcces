@@ -18,6 +18,203 @@
         </div>
     @endif
 
+    @if(session('warning'))
+        <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 shadow-sm">
+            <p class="text-xs font-black uppercase tracking-wider text-amber-800 flex items-center">
+                <i data-lucide="alert-triangle" class="w-4 h-4 mr-2"></i>
+                Aviso
+            </p>
+            <p class="text-xs font-semibold text-amber-800 mt-1">{{ session('warning') }}</p>
+        </div>
+    @endif
+
+    @php $preview = session('preview'); @endphp
+    @if($preview)
+        <div class="bw-card p-6 rounded-2xl bg-white border-2 border-black shadow-sm">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
+                <div>
+                    <h3 class="text-sm font-black uppercase tracking-wider text-slate-900 flex items-center">
+                        <i data-lucide="scan-eye" class="w-4 h-4 mr-2"></i>
+                        Impacto del cambio (no guardado)
+                    </h3>
+                    <p class="text-xs text-slate-500 font-semibold mt-1">
+                        {{ $preview['empleado'] }} pasará al horario {{ $preview['horario'] }} del {{ $preview['desde'] }}
+                        {{ $preview['hasta'] ? 'al '.$preview['hasta'] : 'en adelante' }}.
+                    </p>
+                </div>
+                <a href="{{ route('planning.index') }}" class="text-[10px] font-black uppercase text-slate-500 hover:text-black">Cerrar</a>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <p class="text-[9px] font-black uppercase text-slate-400 tracking-wider">Empleado</p>
+                    <p class="text-xs font-bold text-slate-900 mt-1">{{ $preview['empleado'] }}</p>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <p class="text-[9px] font-black uppercase text-slate-400 tracking-wider">Días</p>
+                    <p class="text-xs font-bold text-slate-900 mt-1">{{ $preview['dias'] ?? 'Sin fecha final' }}</p>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <p class="text-[9px] font-black uppercase text-slate-400 tracking-wider">Permisos en el rango</p>
+                    <p class="text-xs font-bold text-slate-900 mt-1">{{ count($preview['permisos']) }}</p>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <p class="text-[9px] font-black uppercase text-slate-400 tracking-wider">Tardanzas que cambian</p>
+                    <p class="text-xs font-bold text-slate-900 mt-1">
+                        {{ $preview['tardanzas']['total'] }} de {{ $preview['tardanzas']['evaluadas'] }} días marcados
+                    </p>
+                </div>
+            </div>
+
+            @if(count($preview['conflictos']) > 0)
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 mb-4">
+                    <p class="text-[11px] font-black uppercase tracking-wider text-amber-800 mb-1">Choca con horarios ya programados</p>
+                    <ul class="text-xs font-semibold text-amber-900 space-y-0.5">
+                        @foreach($preview['conflictos'] as $conflicto)
+                            <li>
+                                {{ $conflicto['horario'] }}: {{ $conflicto['desde'] }} → {{ $conflicto['hasta'] ?? 'sin fin' }}
+                                ({{ $conflicto['accion'] }})
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            @if(count($preview['permisos']) > 0)
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 mb-4">
+                    <p class="text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1">Permisos que caen en el rango</p>
+                    <p class="text-xs font-semibold text-slate-600">
+                        @foreach($preview['permisos'] as $permiso)
+                            {{ $permiso['fecha'] }}@if(!$loop->last), @endif
+                        @endforeach
+                    </p>
+                </div>
+            @endif
+
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 mb-4">
+                <p class="text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1">Tardanzas</p>
+                <p class="text-xs font-semibold text-slate-600">
+                    {{ $preview['tardanzas']['pasan_a_tarde'] }} día(s) pasarían a tardanza y
+                    {{ $preview['tardanzas']['dejan_de_ser_tarde'] }} dejarían de ser tardanza.
+                    Solo se evalúan días con marcación hasta hoy.
+                </p>
+
+                @if(count($preview['tardanzas']['cambios']) > 0)
+                    <div class="overflow-x-auto mt-3">
+                        <table class="w-full text-left text-[11px]">
+                            <thead class="text-slate-500 uppercase text-[9px] font-black tracking-wider">
+                                <tr>
+                                    <th class="py-1 pr-3">Fecha</th>
+                                    <th class="py-1 pr-3">Antes</th>
+                                    <th class="py-1">Con el nuevo horario</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-slate-700 font-semibold">
+                                @foreach($preview['tardanzas']['cambios'] as $cambio)
+                                    <tr class="border-t border-slate-200">
+                                        <td class="py-1 pr-3 font-mono">{{ $cambio['fecha'] }}</td>
+                                        <td class="py-1 pr-3">{{ $cambio['antes_tarde'] ? 'Tarde, '.$cambio['antes_minutos'].' min' : 'A tiempo' }}</td>
+                                        <td class="py-1">{{ $cambio['despues_tarde'] ? 'Tarde, '.$cambio['despues_minutos'].' min' : 'A tiempo' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2">
+                <a href="{{ route('planning.index') }}" class="text-center bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-extrabold text-xs px-4 py-2 rounded-xl transition-colors">
+                    Cancelar
+                </a>
+                <form method="POST" action="{{ route('planning.schedules') }}">
+                    @csrf
+                    <input type="hidden" name="empleado" value="{{ $preview['empleado_id'] }}">
+                    <input type="hidden" name="horario" value="{{ $preview['horario_id'] }}">
+                    <input type="hidden" name="desde" value="{{ $preview['desde'] }}">
+                    <input type="hidden" name="hasta" value="{{ $preview['hasta'] }}">
+                    <button type="submit" class="w-full bg-black hover:bg-slate-800 text-white font-extrabold text-xs px-5 py-2 rounded-xl transition-colors">
+                        Confirmar y guardar
+                    </button>
+                </form>
+            </div>
+        </div>
+    @endif
+
+    <!-- Agenda por día -->
+    <div class="bw-card p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
+            <div>
+                <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center">
+                    <i data-lucide="calendar-range" class="w-4 h-4 mr-2"></i>
+                    Agenda por día
+                </h3>
+                <p class="text-[11px] text-slate-500 font-semibold mt-1">
+                    Mira qué horario rige cada día, con sus permisos y feriados. Son los 3 meses siguientes.
+                </p>
+            </div>
+
+            <form method="GET" action="{{ route('planning.index') }}" class="flex gap-2 w-full lg:w-auto">
+                <select name="agenda" class="flex-1 lg:w-72 bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                    <option value="">Elegir empleado…</option>
+                    @foreach($employees as $employee)
+                        <option value="{{ $employee->id }}" @selected($agenda && $agenda['empleado']->id === $employee->id)>{{ $employee->display_name }}</option>
+                    @endforeach
+                </select>
+                <button type="submit" class="bg-black hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-colors">
+                    Ver agenda
+                </button>
+            </form>
+        </div>
+
+        @if($agenda)
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4 text-[10px] font-bold text-slate-600">
+                <span class="font-black uppercase tracking-wider text-slate-900">{{ $agenda['empleado']->display_name }}</span>
+                @foreach($agenda['horarios'] as $horario)
+                    <span class="flex items-center">
+                        <span class="h-2 w-2 rounded-full {{ $horario['color'] }} mr-1.5"></span>{{ $horario['nombre'] }}
+                    </span>
+                @endforeach
+                <span class="flex items-center"><span class="h-2 w-2 rounded-full bg-white border border-black mr-1.5"></span>P = permiso</span>
+                <span class="flex items-center"><span class="h-2 w-2 rounded-full bg-amber-300 border border-amber-500 mr-1.5"></span>Feriado</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                @foreach($agenda['meses'] as $mes)
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <p class="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">{{ $mes['titulo'] }}</p>
+                        <div class="grid grid-cols-7 gap-1 text-center text-[9px] font-black text-slate-400 uppercase mb-1">
+                            @foreach(['L', 'M', 'X', 'J', 'V', 'S', 'D'] as $weekday)
+                                <span>{{ $weekday }}</span>
+                            @endforeach
+                        </div>
+                        <div class="grid grid-cols-7 gap-1">
+                            @for($i = 0; $i < $mes['leading']; $i++)
+                                <span></span>
+                            @endfor
+                            @foreach($mes['dias'] as $dia)
+                                <div class="relative h-9 w-full rounded-lg border {{ $dia['hoy'] ? 'border-black' : 'border-transparent' }} {{ $dia['fin_semana'] ? 'bg-slate-100' : 'bg-white' }} {{ $dia['feriado'] ? 'ring-1 ring-amber-400' : '' }} flex flex-col items-center justify-center"
+                                     title="{{ $dia['fecha'] }}{{ $dia['horario'] ? ' · '.$dia['horario'] : ' · Sin horario' }}{{ $dia['permiso'] ? ' · Permiso: '.$dia['permiso'] : '' }}{{ $dia['feriado'] ? ' · Feriado: '.$dia['feriado'] : '' }}"
+                                     aria-label="{{ $dia['fecha'] }}{{ $dia['horario'] ? ', '.$dia['horario'] : ', sin horario' }}{{ $dia['permiso'] ? ', permiso '.$dia['permiso'] : '' }}{{ $dia['feriado'] ? ', feriado '.$dia['feriado'] : '' }}">
+                                    <span class="text-[10px] font-bold {{ $dia['fin_semana'] ? 'text-slate-400' : 'text-slate-700' }}">{{ $dia['dia'] }}</span>
+                                    @if($dia['horario'])
+                                        @php $color = collect($agenda['horarios'])->firstWhere('nombre', $dia['horario'])['color'] ?? 'bg-slate-400'; @endphp
+                                        <span class="mt-0.5 h-1.5 w-1.5 rounded-full {{ $color }}"></span>
+                                    @endif
+                                    @if($dia['permiso'])
+                                        <span class="absolute -top-1 -right-1 text-[8px] font-black bg-white border border-black text-black rounded-full w-3.5 h-3.5 flex items-center justify-center">P</span>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <p class="text-xs text-slate-400 font-semibold">Elige un empleado para ver su agenda de horarios, permisos y feriados.</p>
+        @endif
+    </div>
+
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
 
         <!-- Justificación masiva -->
@@ -165,8 +362,11 @@
                         </div>
                     </div>
                     <p class="text-[10px] text-slate-400 font-semibold">Sin fecha final, el horario queda vigente hasta el próximo cambio.</p>
-                    <button type="submit" class="w-full bg-black hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-colors">
-                        Guardar horario
+                    <button type="submit" formaction="{{ route('planning.schedules.preview') }}" class="w-full bg-black hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-colors">
+                        Ver impacto
+                    </button>
+                    <button type="submit" class="w-full bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-extrabold text-xs px-4 py-2 rounded-xl transition-colors">
+                        Guardar sin revisar
                     </button>
                 </form>
             </div>
@@ -286,6 +486,195 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Programación de horarios en bloque -->
+    <div class="bw-card p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+        <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center border-b border-slate-100 pb-3 mb-4">
+            <i data-lucide="layers" class="w-4 h-4 mr-2"></i>
+            Programar horario en bloque
+        </h3>
+        <p class="text-[11px] text-slate-500 font-semibold mb-4">
+            Asigna el mismo horario a todo un departamento o a una lista de personas. Sirve para cambiar el turno de un área completa.
+        </p>
+
+        <form method="POST" action="{{ route('planning.schedules.bulk') }}" class="space-y-4">
+            @csrf
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Departamento</label>
+                    <select name="departamento" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                        <option value="">Todo el personal activo</option>
+                        @foreach($departments as $department)
+                            <option value="{{ $department->id }}">{{ $department->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Horario</label>
+                    <select name="horario" required class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                        @foreach($schedules as $schedule)
+                            <option value="{{ $schedule->id }}">{{ $schedule->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Desde</label>
+                    <input type="date" name="desde" required value="{{ now()->toDateString() }}" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Hasta</label>
+                    <input type="date" name="hasta" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2.5 focus:ring-black focus:border-black outline-none">
+                </div>
+            </div>
+
+            <details class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <summary class="cursor-pointer text-[11px] font-extrabold text-slate-700 flex items-center">
+                    <i data-lucide="users" class="w-3.5 h-3.5 mr-2"></i>
+                    Elegir personas específicas (opcional)
+                </summary>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 mt-3 max-h-56 overflow-y-auto">
+                    @foreach($employees as $employee)
+                        <label class="flex items-center p-2 bg-white hover:bg-slate-100 rounded-lg cursor-pointer border border-slate-200">
+                            <input type="checkbox" name="empleados[]" value="{{ $employee->id }}" class="w-4 h-4 text-black bg-white border-slate-300 rounded focus:ring-black">
+                            <span class="ml-2 text-[11px] font-bold text-slate-900 truncate">{{ $employee->display_name }}</span>
+                            <span class="ml-auto text-[9px] text-slate-400 font-mono">{{ $employee->department->name ?? '—' }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </details>
+
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <p class="text-[10px] text-slate-400 font-semibold">Si marcas personas, se usan ellas y no el departamento. Máximo 200 por vez.</p>
+                <button type="submit" class="bg-black hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-colors">
+                    Programar en bloque
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+        <!-- Historial de cambios -->
+        <div class="bw-card p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center border-b border-slate-100 pb-3 mb-4">
+                <i data-lucide="history" class="w-4 h-4 mr-2"></i>
+                Historial de cambios
+            </h3>
+
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[560px] text-left text-[11px]">
+                    <thead class="bg-slate-100 text-slate-700 uppercase text-[9px] font-black tracking-wider border-b border-slate-200">
+                        <tr>
+                            <th class="px-2 py-2">Fecha</th>
+                            <th class="px-2 py-2">Usuario</th>
+                            <th class="px-2 py-2">Cambio</th>
+                            <th class="px-2 py-2"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 bg-white">
+                        @forelse($historial as $cambio)
+                            <tr class="hover:bg-slate-50 {{ $cambio->estaVigente() ? '' : 'opacity-60' }}">
+                                <td class="px-2 py-2 font-mono text-slate-600">{{ $cambio->created_at?->format('d/m/Y H:i') }}</td>
+                                <td class="px-2 py-2 font-semibold text-slate-700">{{ $cambio->user?->name ?? '—' }}</td>
+                                <td class="px-2 py-2 text-slate-600">
+                                    {{ $cambio->descripcion }}
+                                    @unless($cambio->estaVigente())
+                                        <span class="block text-[9px] font-black uppercase text-slate-400">Deshecho</span>
+                                    @endunless
+                                </td>
+                                <td class="px-2 py-2 text-right">
+                                    @unless(auth()->user()->isReadOnlyAdmin())
+                                        @if($cambio->estaVigente())
+                                            <form method="POST" action="{{ route('planning.changes.undo', $cambio) }}" onsubmit="return confirm('¿Deshacer este cambio?')">
+                                                @csrf
+                                                <button type="submit" class="text-[9px] font-black uppercase tracking-wider text-slate-600 hover:text-black border border-slate-300 rounded-lg px-2 py-1">
+                                                    Deshacer
+                                                </button>
+                                            </form>
+                                        @endif
+                                    @endunless
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-2 py-6 text-center text-slate-400 font-semibold">Todavía no hay cambios registrados.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-[10px] text-slate-400 font-semibold mt-3">
+                Deshacer un horario borra la asignación creada y restaura los rangos que se cerraron o eliminaron.
+            </p>
+        </div>
+
+        <!-- Feriados -->
+        <div class="bw-card p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center border-b border-slate-100 pb-3 mb-4">
+                <i data-lucide="calendar-off" class="w-4 h-4 mr-2"></i>
+                Calendario de feriados
+            </h3>
+
+            @unless(auth()->user()->isReadOnlyAdmin())
+                <form method="POST" action="{{ route('holidays.store') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4">
+                    @csrf
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-700 mb-1">Fecha</label>
+                        <input type="date" name="date" required value="{{ old('date') }}" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2 focus:ring-black focus:border-black outline-none">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[10px] font-extrabold text-slate-700 mb-1">Nombre</label>
+                        <input type="text" name="name" required maxlength="120" value="{{ old('name') }}" placeholder="Ej. Día de la Independencia" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2 focus:ring-black focus:border-black outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-700 mb-1">Sede (vacío = todas)</label>
+                        <div class="flex gap-1">
+                            <input type="text" name="sede" maxlength="64" value="{{ old('sede') }}" placeholder="Todas" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-xl p-2 focus:ring-black focus:border-black outline-none">
+                            <button type="submit" class="bg-black hover:bg-slate-800 text-white font-extrabold text-[10px] px-2.5 rounded-xl">+</button>
+                        </div>
+                    </div>
+                </form>
+            @endunless
+
+            <div class="overflow-x-auto max-h-64 overflow-y-auto">
+                <table class="w-full min-w-[420px] text-left text-[11px]">
+                    <thead class="bg-slate-100 text-slate-700 uppercase text-[9px] font-black tracking-wider border-b border-slate-200">
+                        <tr>
+                            <th class="px-2 py-2">Fecha</th>
+                            <th class="px-2 py-2">Feriado</th>
+                            <th class="px-2 py-2">Sede</th>
+                            <th class="px-2 py-2"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 bg-white">
+                        @forelse($feriados as $feriado)
+                            <tr class="hover:bg-slate-50">
+                                <td class="px-2 py-2 font-mono text-slate-600">{{ $feriado->date?->toDateString() }}</td>
+                                <td class="px-2 py-2 font-bold text-slate-900">{{ $feriado->name }}</td>
+                                <td class="px-2 py-2 text-slate-500 font-semibold">{{ $feriado->sede ?? 'Todas' }}</td>
+                                <td class="px-2 py-2 text-right">
+                                    @unless(auth()->user()->isReadOnlyAdmin())
+                                        <form method="POST" action="{{ route('holidays.destroy', $feriado) }}" onsubmit="return confirm('¿Eliminar este feriado?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-[9px] font-black uppercase tracking-wider text-red-600 hover:text-red-700">Eliminar</button>
+                                        </form>
+                                    @endunless
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-2 py-6 text-center text-slate-400 font-semibold">No hay feriados cargados.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-[10px] text-slate-400 font-semibold mt-3">
+                Los feriados no cuentan como ausencia en los informes.
+            </p>
         </div>
     </div>
 </div>

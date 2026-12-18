@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AttendanceRecord;
 use App\Models\Department;
+use App\Models\Device;
 use App\Models\Employee;
 use App\Models\EmployeeDailyNote;
 use App\Models\Schedule;
@@ -869,6 +870,61 @@ class McpAttendanceToolsTest extends TestCase
             'start_date' => '2026-07-01 00:00:00',
             'end_date' => '2026-07-15 00:00:00',
         ]);
+    }
+
+    public function test_estado_huelleros_reporta_conexion_y_respeta_la_sede(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+
+        Device::create([
+            'user_id' => $this->userA->id,
+            'name' => 'Huellero Entrada',
+            'ip_address' => '10.0.0.10',
+            'username' => 'admin',
+            'password' => 'secret',
+            'location' => 'Central',
+            'status' => 'online',
+            'last_sync_at' => now()->subMinutes(2),
+        ]);
+
+        Device::create([
+            'user_id' => $this->userA->id,
+            'name' => 'Huellero Valencia',
+            'ip_address' => '10.0.0.20',
+            'username' => 'admin',
+            'password' => 'secret',
+            'location' => 'Valencia',
+            'status' => 'offline',
+            'last_sync_at' => now()->subHours(3),
+        ]);
+
+        // Huellero de otra sede: no debe aparecer para el token de Central.
+        Device::create([
+            'user_id' => User::where('email', 'norte@example.com')->firstOrFail()->id,
+            'name' => 'Huellero Norte',
+            'ip_address' => '10.0.0.30',
+            'username' => 'admin',
+            'password' => 'secret',
+            'location' => 'Norte',
+            'status' => 'online',
+            'last_sync_at' => now(),
+        ]);
+
+        $response = $this->callTool($this->tokenA, 'estado_huelleros', []);
+
+        $response->assertOk();
+        $response->assertJsonPath('result.structuredContent.herramienta', 'estado_huelleros');
+        $response->assertJsonPath('result.structuredContent.total', 2);
+        $response->assertJsonPath('result.structuredContent.hay_desconexion', true);
+        $response->assertJsonPath('result.structuredContent.evaluacion', 'hay_huelleros_sin_conexion');
+        $response->assertJsonPath('result.structuredContent.data.0.huellero', 'Huellero Entrada');
+        $response->assertJsonPath('result.structuredContent.data.0.conexion', 'conectado');
+        $response->assertJsonPath('result.structuredContent.data.1.huellero', 'Huellero Valencia');
+        $response->assertJsonPath('result.structuredContent.data.1.estado_reportado', 'offline');
+        $response->assertJsonPath('result.structuredContent.data.1.conexion', 'desconectado');
+        $response->assertJsonPath('result.structuredContent.data.1.reporte_reciente', false);
+        $response->assertJsonPath('result.structuredContent.ultima_marcacion_recibida', '2026-11-20T08:20:00-05:00');
+        $response->assertJsonMissing(['huellero' => 'Huellero Norte']);
     }
 
     private function callMethod(string $token, string $method, array $params = []): TestResponse

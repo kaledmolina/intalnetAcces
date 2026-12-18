@@ -2,12 +2,16 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceRecord;
 use App\Models\Employee;
+use App\Models\EmployeeDailyNote;
 use App\Models\EmployeeSchedule;
+use App\Models\PlanningChange;
 use App\Models\Schedule;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -30,6 +34,143 @@ class ScheduleAssignment
             throw new AuthorizationException('Tu cuenta es de solo lectura: no puede cambiar horarios.');
         }
 
+        [$employee, $schedule, $start, $end] = $this->resolve($employeeRef, $scheduleRef, $desde, $hasta);
+
+        $active = $employee->employeeSchedules()
+            ->where(function ($query) use ($start) {
+                $query->whereNull('end_date')
+                    ->orWhere('end_date', '>=', $start->toDateString());
+            })
+            ->latest('start_date')
+            ->first();
+
+        if ($active !== null
+            && (int) $active->schedule_id === (int) $schedule->id
+            && $active->start_date?->toDateString() === $start->toDateString()
+            && $active->end_date?->toDateString() === $end?->toDateString()) {
+            return [
+                ...$this->result($employee, $schedule, $start, $end),
+                'accion' => 'sin_cambios',
+                'reemplazadas' => 0,
+                'mensaje' => $employee->name.' ya tiene el horario '.$schedule->name.' '.$this->rangeText($start, $end).'.',
+            ];
+        }
+
+        $creada = null;
+        $eliminadas = [];
+        $cerradas = [];
+
+        DB::transaction(function () use ($employee, $schedule, $start, $end, &$creada, &$eliminadas, &$cerradas) {
+            foreach ($this->overlapping($employee, $start, $end) as $assignment) {
+                $assignmentStart = $assignment->start_date?->toDateString();
+
+                if ($assignmentStart !== null && $assignmentStart >= $start->toDateString()) {
+                    $eliminadas[] = [
+                        'schedule_id' => $assignment->schedule_id,
+                        'start_date' => $assignment->start_date?->toDateString(),
+                        'end_date' => $assignment->end_date?->toDateString(),
+                    ];
+                    $assignment->delete();
+
+                    continue;
+                }
+
+                $cerradas[] = [
+                    'id' => $assignment->id,
+                    'end_date' => $assignment->end_date?->toDateString(),
+                ];
+                $assignment->update(['end_date' => $start->copy()->subDay()->toDateString()]);
+            }
+
+            $creada = EmployeeSchedule::create([
+                'employee_id' => $employee->id,
+                'schedule_id' => $schedule->id,
+                'start_date' => $start->toDateString(),
+                'end_date' => $end?->toDateString(),
+            ]);
+        });
+
+        (new PlanningChanges($this->user))->record(
+            $employee,
+            PlanningChange::TIPO_HORARIO,
+            'Horario '.$schedule->name.' para '.$employee->name.' '.$this->rangeText($start, $end).'.',
+            [
+                'created_id' => $creada?->id,
+                'deleted' => $eliminadas,
+                'closed' => $cerradas,
+                'schedule' => $schedule->name,
+            ],
+        );
+
+        $reemplazadas = count($eliminadas) + count($cerradas);
+
+        return [
+            ...$this->result($employee, $schedule, $start, $end),
+            'accion' => 'asignado',
+            'reemplazadas' => $reemplazadas,
+            'mensaje' => 'Horario '.$schedule->name.' asignado a '.$employee->name.' '.$this->rangeText($start, $end).'.'
+                .($reemplazadas > 0
+                    ? ' Reemplazó '.$reemplazadas.' programación(es) anterior(es).'
+                    : ''),
+        ];
+    }
+
+    /**
+     * Calcula el efecto de la asignación sin guardarla: días, permisos,
+     * choques con otros rangos y cambios de tardanza.
+     *
+     * @return array<string, mixed>
+     */
+    public function preview(string $employeeRef, string $scheduleRef, ?string $desde = null, ?string $hasta = null): array
+    {
+        [$employee, $schedule, $start, $end] = $this->resolve($employeeRef, $scheduleRef, $desde, $hasta);
+
+        $conflictos = $this->overlapping($employee, $start, $end)->map(fn (EmployeeSchedule $assignment) => [
+            'horario' => $assignment->schedule?->name,
+            'desde' => $assignment->start_date?->toDateString(),
+            'hasta' => $assignment->end_date?->toDateString(),
+            'accion' => $assignment->start_date !== null && $assignment->start_date->toDateString() >= $start->toDateString()
+                ? 'se elimina'
+                : 'se cierra el día anterior',
+        ])->values()->all();
+
+        $permisos = EmployeeDailyNote::where('employee_id', $employee->id)
+            ->when(
+                $end !== null,
+                fn ($query) => $query->whereBetween('date', [$start->toDateString(), $end->toDateString()]),
+                fn ($query) => $query->whereDate('date', '>=', $start->toDateString()),
+            )
+            ->orderBy('date')
+            ->get()
+            ->map(fn (EmployeeDailyNote $note) => [
+                'fecha' => Carbon::parse($note->date)->toDateString(),
+                'nota' => $note->note,
+            ])
+            ->all();
+
+        $tardanzas = $this->latenessChanges($employee, $schedule, $start, $end);
+
+        return [
+            'empleado_id' => $employee->id,
+            'empleado' => $employee->name,
+            'documento' => $employee->document_id,
+            'departamento' => $employee->department?->name,
+            'horario_id' => $schedule->id,
+            'horario' => $schedule->name,
+            'desde' => $start->toDateString(),
+            'hasta' => $end?->toDateString(),
+            'dias' => $end !== null ? (int) $start->diffInDays($end) + 1 : null,
+            'conflictos' => $conflictos,
+            'permisos' => $permisos,
+            'tardanzas' => $tardanzas,
+        ];
+    }
+
+    /**
+     * @return array{0: Employee, 1: Schedule, 2: Carbon, 3: Carbon|null}
+     */
+    private function resolve(string $employeeRef, string $scheduleRef, ?string $desde, ?string $hasta): array
+    {
         $employee = $this->employee($employeeRef);
 
         if ($employee === null) {
@@ -60,57 +201,87 @@ class ScheduleAssignment
             ]);
         }
 
-        $active = $employee->employeeSchedules()
+        return [$employee, $schedule, $start, $end];
+    }
+
+    /**
+     * Rangos individuales que se cruzan con el periodo solicitado.
+     *
+     * @return Collection<int, EmployeeSchedule>
+     */
+    private function overlapping(Employee $employee, Carbon $start, ?Carbon $end): Collection
+    {
+        return $employee->employeeSchedules()
+            ->with('schedule')
             ->where(function ($query) use ($start) {
                 $query->whereNull('end_date')
                     ->orWhere('end_date', '>=', $start->toDateString());
             })
-            ->latest('start_date')
-            ->first();
+            ->when($end !== null, fn ($query) => $query->where('start_date', '<=', $end->toDateString()))
+            ->orderBy('start_date')
+            ->get();
+    }
 
-        if ($active !== null
-            && (int) $active->schedule_id === (int) $schedule->id
-            && $active->start_date?->toDateString() === $start->toDateString()
-            && $active->end_date?->toDateString() === $end?->toDateString()) {
-            return [
-                ...$this->result($employee, $schedule, $start, $end),
-                'accion' => 'sin_cambios',
-                'mensaje' => $employee->name.' ya tiene el horario '.$schedule->name.' '.$this->rangeText($start, $end).'.',
+    /**
+     * Compara la tardanza guardada con la que tendría el nuevo horario.
+     *
+     * @return array<string, mixed>
+     */
+    private function latenessChanges(Employee $employee, Schedule $schedule, Carbon $start, ?Carbon $end): array
+    {
+        $service = app(HikvisionService::class);
+
+        $records = AttendanceRecord::where('employee_id', $employee->id)
+            ->whereDate('event_time', '>=', $start->toDateString())
+            ->when($end !== null, fn ($query) => $query->whereDate('event_time', '<=', $end->toDateString()))
+            ->whereDate('event_time', '<=', now()->toDateString())
+            ->orderBy('event_time')
+            ->get()
+            ->groupBy(fn (AttendanceRecord $record) => $record->event_time->toDateString())
+            ->map(fn (Collection $group) => $group->first());
+
+        $cambios = [];
+        $pasan = 0;
+        $dejan = 0;
+
+        foreach ($records as $date => $record) {
+            $antes = [
+                'tarde' => (bool) $record->is_late,
+                'minutos' => abs((int) $record->late_minutes),
+            ];
+
+            $nuevo = $service->lateStatusForSchedule($employee, $schedule, $record->event_time);
+
+            $despues = [
+                'tarde' => (bool) $nuevo['is_late'],
+                'minutos' => abs((int) $nuevo['late_minutes']),
+            ];
+
+            if ($antes === $despues) {
+                continue;
+            }
+
+            if ($despues['tarde'] && ! $antes['tarde']) {
+                $pasan++;
+            } elseif (! $despues['tarde'] && $antes['tarde']) {
+                $dejan++;
+            }
+
+            $cambios[] = [
+                'fecha' => (string) $date,
+                'antes_tarde' => $antes['tarde'],
+                'antes_minutos' => $antes['minutos'],
+                'despues_tarde' => $despues['tarde'],
+                'despues_minutos' => $despues['minutos'],
             ];
         }
 
-        DB::transaction(function () use ($employee, $schedule, $start, $end) {
-            $open = $employee->employeeSchedules()
-                ->where(function ($query) use ($start) {
-                    $query->whereNull('end_date')
-                        ->orWhere('end_date', '>=', $start->toDateString());
-                })
-                ->get();
-
-            foreach ($open as $assignment) {
-                $assignmentStart = $assignment->start_date?->toDateString();
-
-                if ($assignmentStart !== null && $assignmentStart >= $start->toDateString()) {
-                    $assignment->delete();
-
-                    continue;
-                }
-
-                $assignment->update(['end_date' => $start->copy()->subDay()->toDateString()]);
-            }
-
-            EmployeeSchedule::create([
-                'employee_id' => $employee->id,
-                'schedule_id' => $schedule->id,
-                'start_date' => $start->toDateString(),
-                'end_date' => $end?->toDateString(),
-            ]);
-        });
-
         return [
-            ...$this->result($employee, $schedule, $start, $end),
-            'accion' => 'asignado',
-            'mensaje' => 'Horario '.$schedule->name.' asignado a '.$employee->name.' '.$this->rangeText($start, $end).'.',
+            'evaluadas' => $records->count(),
+            'total' => count($cambios),
+            'pasan_a_tarde' => $pasan,
+            'dejan_de_ser_tarde' => $dejan,
+            'cambios' => array_slice($cambios, 0, 20),
         ];
     }
 
