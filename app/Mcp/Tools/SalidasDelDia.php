@@ -9,7 +9,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Última marcación del día de todos los empleados, ordenadas de la más temprana a la más tardía. Devuelve la hora de la última marcación, si esa última marcación es una salida (check_out), su horario de salida y la diferencia en minutos (positiva si salió después). Incluye un resumen y las listas empleados_sin_salida (con marcación pero sin salida) y empleados_sin_marcacion (no marcaron nada), con nombre, sede y departamento. Úsala para responder "quién sigue en la empresa", "quién no ha marcado salida hoy", "a qué hora salió cada empleado" o "quién salió último". Solo lectura.')]
+#[Description('Última marcación del día de todos los empleados, ordenadas de la más temprana a la más tardía. Devuelve la hora de la última marcación, si esa última marcación es una salida (check_out), su horario de salida y la diferencia en minutos (positiva si salió después). Incluye un resumen y las listas empleados_sin_salida (con marcación pero sin salida) y empleados_sin_marcacion (no marcaron nada), con nombre, sede y departamento. Úsala para responder "quién sigue en la empresa", "quién no ha marcado salida hoy", "a qué hora salió cada empleado" o "quién salió último". Si no hay marcaciones (total 0), la respuesta incluye automáticamente el campo estado_huelleros con la conexión de los huelleros de la sede. Solo lectura.')]
 class SalidasDelDia extends ReadOnlyAttendanceTool
 {
     protected string $name = 'salidas_del_dia';

@@ -9,7 +9,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Ausencias por empleado y día en un periodo (máximo 92 días), contando solo días laborables del horario vigente y excluyendo fechas futuras. Indica si cada ausencia está justificada con una nota. Solo lectura.')]
+#[Description('Ausencias por empleado y día en un periodo (máximo 92 días), contando solo días laborables del horario vigente y excluyendo fechas futuras. Indica si cada ausencia está justificada con una nota. Si no hay ausencias (total 0), la respuesta incluye automáticamente el campo estado_huelleros con la conexión de los huelleros de la sede. Solo lectura.')]
 class AusenciasDelPeriodo extends ReadOnlyAttendanceTool
 {
     protected string $name = 'ausencias_del_periodo';

@@ -955,6 +955,21 @@ class McpAttendanceToolsTest extends TestCase
         $sinEntradas->assertJsonPath('result.structuredContent.total', 0);
         $sinEntradas->assertJsonPath('result.structuredContent.estado_huelleros.evaluacion', 'huelleros_conectados');
 
+        $sinSalidas = $this->callTool($this->tokenA, 'salidas_del_dia', ['fecha' => '2026-11-19']);
+
+        $sinSalidas->assertOk();
+        $sinSalidas->assertJsonPath('result.structuredContent.total', 0);
+        $sinSalidas->assertJsonPath('result.structuredContent.estado_huelleros.evaluacion', 'huelleros_conectados');
+
+        $sinAusencias = $this->callTool($this->tokenA, 'ausencias_del_periodo', [
+            'desde' => '2026-11-19',
+            'hasta' => '2026-11-19',
+        ]);
+
+        $sinAusencias->assertOk();
+        $sinAusencias->assertJsonPath('result.structuredContent.total', 0);
+        $sinAusencias->assertJsonPath('result.structuredContent.estado_huelleros.evaluacion', 'huelleros_conectados');
+
         $conTardanzas = $this->callTool($this->tokenA, 'tardanzas_del_dia', ['fecha' => self::FECHA]);
 
         $conTardanzas->assertOk();
